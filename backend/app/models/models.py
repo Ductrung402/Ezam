@@ -144,3 +144,10 @@ class SlideBaiGiang(Base):
     ngay_tao = Column(Date, default=date.today)
 
     giao_vien = relationship("GiaoVien", back_populates="slide_list")
+
+
+class ExamRuntimeData(Base):
+    __tablename__ = "exam_runtime_data"
+
+    runtime_key = Column(String(128), primary_key=True)
+    payload_json = Column(Text, nullable=False)

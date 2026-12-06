@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 import socketio
 
+from app.core.cors import get_cors_origins
 from app.schemas.socket import (
     SocketAuthSchema, SocketErrorSchema, SocketJoinAckSchema, SocketJoinSchema,
     SocketMembershipSchema, SocketStudentsSchema,
@@ -21,7 +22,7 @@ from app.schemas.exam_flow import ExamRoomEventSchema, ExamSubmitSchema, ExamSyn
 from app.schemas.exam_recovery import ReconnectExamSchema
 
 logger = logging.getLogger("uvicorn.error.socket")
-sio = socketio.AsyncServer(async_mode="asgi", cors_allowed_origins="*")
+sio = socketio.AsyncServer(async_mode="asgi", cors_allowed_origins=get_cors_origins())
 
 
 class ExamSocketManager:

@@ -45,6 +45,7 @@ yarn-error.log*
 docs/
 [Dd][Oo][Cc][Ss]/
 *.[mM][dD]
+!DEPLOYMENT.md
 code_doc/
 .rules.md
 overview.md
