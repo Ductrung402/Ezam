@@ -11,13 +11,19 @@ export default function StudentJoin() {
   const navigate = useNavigate()
   const location = useLocation()
   const { session, rememberSession, storageError, clearSession } = useStudentSession()
-  const [values, setValues] = useState({ hoVaTen: '', maCodePhongThi: location.state?.code || '' })
+  const queryCode = normalizeRoomCode(new URLSearchParams(location.search).get('code') || '')
+  const initialCode = location.state?.code || queryCode || ''
+  const [values, setValues] = useState({ hoVaTen: '', maCodePhongThi: initialCode })
   const [errors, setErrors] = useState({})
   const [error, setError] = useState('')
   const [joining, setJoining] = useState(false)
   const alive = useRef(true)
   const request = useRef(null)
   const submitLock = useRef(false)
+
+  useEffect(() => {
+    if (queryCode) setValues((current) => ({ ...current, maCodePhongThi: queryCode }))
+  }, [queryCode])
 
   useEffect(() => {
     // End the completed session after navigation; clearing it on the result page

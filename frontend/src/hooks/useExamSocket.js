@@ -3,7 +3,7 @@ import { connectExamRoom } from '../services/socket.js'
 
 export default function useExamSocket(membership, onStudents, onClosed) {
   const identity = `${membership?.maCodePhongThi || ''}:${membership?.userType || ''}:${membership?.idHs || ''}`
-  const initial = (key) => ({ key, status: 'idle', error: '', exam: null, clock: null, submission: null, studentState: null, closed: false, recoveryReady: false, syncReady: false })
+  const initial = (key) => ({ key, status: 'idle', error: '', exam: null, clock: null, submission: null, studentState: null, violations: {}, closed: false, recoveryReady: false, syncReady: false })
   const [state, setState] = useState(() => initial(identity))
   const [version, setVersion] = useState(0)
   const listener = useRef(onStudents)
@@ -19,6 +19,14 @@ export default function useExamSocket(membership, onStudents, onClosed) {
       onStatus: (status, error = '') => setState((current) => ({ ...(current.key === identity ? current : initial(identity)), status, error, ...(['connecting', 'joining', 'recovering', 'disconnected'].includes(status) ? { recoveryReady: false } : {}) })),
       onStudents: (packet) => listener.current?.(packet),
       onClosed: (packet) => closedListener.current?.(packet),
+      onViolations: (items) => setState((current) => {
+        const base = current.key === identity ? current : initial(identity)
+        const next = { ...base.violations }
+        for (const item of items) {
+          if (item?.idHs) next[item.idHs] = item
+        }
+        return { ...base, violations: next }
+      }),
       onSnapshot: (snapshot) => setState((current) => ({ ...current, ...snapshot, key: identity, status: snapshot.recoveryReady === false ? current.status : 'joined', syncReady: true, error: '' })),
     })
   }, [code, userType, studentId, version])

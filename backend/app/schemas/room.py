@@ -19,10 +19,19 @@ class RoomSchema(BaseModel):
     )
 
 
+class RoomSettingsSchema(RoomSchema):
+    tron_cau_hoi: bool = False
+    dao_dap_an: bool = False
+    canh_bao_chuyen_tab: bool = False
+
+
 class RoomCreateSchema(RoomSchema):
     id_de_thi: NonEmptyText
     ten_lop: NonEmptyText
     thoi_gian_lam_bai: Annotated[int, Field(ge=1, le=2_147_483_647)]
+    tron_cau_hoi: bool = False
+    dao_dap_an: bool = False
+    canh_bao_chuyen_tab: bool = False
 
 
 class RoomResponseSchema(RoomSchema):

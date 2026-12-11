@@ -62,7 +62,7 @@ export default function TeacherWaitingRoom() {
                 <span className="inline-flex items-center gap-2 text-xs text-slate-500">{refreshing ? <LoaderCircle size={14} className="animate-spin" aria-hidden="true" /> : <span className={`h-2 w-2 rounded-full ${error ? 'bg-amber-500' : room.trangThaiPhong === 'DA_DONG' ? 'bg-slate-400' : 'bg-emerald-500'}`} aria-hidden="true" />}{error ? 'Đang kết nối lại' : refreshing ? 'Đang cập nhật danh sách…' : room.trangThaiPhong === 'DA_DONG' ? 'Phòng đã đóng' : 'Danh sách tự động cập nhật'}</span>
               </div>
               <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_280px]">
-                <div className="min-w-0 space-y-6"><RoomCodePanel code={room.maCodePhongThi} />{active || closed ? <TeacherLiveLeaderboard students={room.hocSinhList} code={room.maCodePhongThi} stale={Boolean(error)} closed={closed} /> : <StudentRoster students={room.hocSinhList} stale={Boolean(error)} closed={closed} />}</div>
+                <div className="min-w-0 space-y-6"><RoomCodePanel code={room.maCodePhongThi} />{active || closed ? <TeacherLiveLeaderboard students={room.hocSinhList} code={room.maCodePhongThi} stale={Boolean(error)} closed={closed} violations={connection.violations} /> : <StudentRoster students={room.hocSinhList} stale={Boolean(error)} closed={closed} />}</div>
                 <aside className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                   <h2 className="font-semibold">Thông tin buổi thi</h2>
                   <div className="mt-3"><SocketConnectionStatus {...connection} roomLabel={active ? 'phòng thi' : 'phòng chờ'} /></div>

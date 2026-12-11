@@ -13,9 +13,10 @@ from app.models.models import (
 )
 from app.schemas.room import (
     RoomCreateSchema, RoomDetailResponseSchema, RoomResponseSchema,
-    StudentJoinResponseSchema, StudentJoinSchema,
+    RoomSettingsSchema, StudentJoinResponseSchema, StudentJoinSchema,
     StudentResponseSchema, StudentScoreSchema,
 )
+from app.services import exam_flow_service
 
 CODE_ALPHABET = string.ascii_uppercase + string.digits
 MAX_CODE_ATTEMPTS = 20
@@ -63,6 +64,15 @@ def create_room(db: Session, teacher_id: str, payload: RoomCreateSchema) -> Room
             db.flush()
             response = RoomResponseSchema.model_validate(room)
             db.commit()
+            if payload.tron_cau_hoi or payload.dao_dap_an or payload.canh_bao_chuyen_tab:
+                exam_flow_service.runtime_store.write_room_settings(
+                    room.id_phong_thi,
+                    RoomSettingsSchema(
+                        tron_cau_hoi=payload.tron_cau_hoi,
+                        dao_dap_an=payload.dao_dap_an,
+                        canh_bao_chuyen_tab=payload.canh_bao_chuyen_tab,
+                    ),
+                )
             return response
         except IntegrityError as exc:
             db.rollback()
@@ -105,6 +115,27 @@ def get_room(db: Session, teacher_id: str, room_id: str) -> RoomDetailResponseSc
     except SQLAlchemyError as exc:
         db.rollback()
         raise HTTPException(status_code=503, detail="Room database unavailable.") from exc
+
+
+def get_room_settings(db: Session, teacher_id: str, room_id: str) -> RoomSettingsSchema:
+    room = db.scalar(select(PhongThi).where(
+        PhongThi.id_phong_thi == room_id, PhongThi.id_gv == teacher_id,
+    ))
+    if room is None:
+        raise HTTPException(status_code=404, detail="Room not found.")
+    return exam_flow_service.runtime_store.read_room_settings(room.id_phong_thi)
+
+
+def update_room_settings(db: Session, teacher_id: str, room_id: str, payload: RoomSettingsSchema) -> RoomSettingsSchema:
+    room = db.scalar(select(PhongThi).where(
+        PhongThi.id_phong_thi == room_id, PhongThi.id_gv == teacher_id,
+    ))
+    if room is None:
+        raise HTTPException(status_code=404, detail="Room not found.")
+    if room.trang_thai_phong != TrangThaiPhongThi.DANG_CHO:
+        raise HTTPException(status_code=409, detail="Room settings can only be changed while waiting.")
+    exam_flow_service.runtime_store.write_room_settings(room.id_phong_thi, payload)
+    return payload
 
 
 def join_room(db: Session, payload: StudentJoinSchema) -> StudentJoinResponseSchema:

@@ -81,10 +81,11 @@ def grade_submission(
             raise HTTPException(status_code=409, detail="Closed rooms do not accept new submissions.")
         if stored is None:
             received = exam_flow_service.now_ms()
+            canonical = exam_flow_service.canonicalize_answers(run, student.id_hs, submitted)
             stored = store.receive_submission(StoredSubmissionSchema(
                 submission_id=str(uuid.uuid4()), run_id=run.run_id, id_hs=student.id_hs,
                 received_at=received, received_late=received > run.ends_at, reason=reason,
-                answers={key: value for key, value in submitted.items() if value is not None},
+                answers={key: value for key, value in canonical.items() if value is not None},
             ))
         else:
             stored = stored.model_copy(update={"duplicate": True})

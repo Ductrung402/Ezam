@@ -64,6 +64,8 @@ async function setup(page, options = {}) {
             state.studentStatus = 'HOAN_THANH'
             ack = { status: 'ok', submission: state.receipt, result: state.result }
           }
+        } else if (event === 'report_violation') {
+          ack = { status: 'ok', idHs: student.idHs, hoVaTen: student.hoVaTen, maCodePhongThi: payload.maCodePhongThi, soLanViPham: 1, loaiViPhamGanNhat: payload.loaiViPham, lanCuoiLuc: state.serverNow }
         } else if (event === 'close_exam_room') {
           if (state.closeGate) await state.closeGate
           if (state.closeStatus !== 200) ack = { status: 'error', statusCode: state.closeStatus }

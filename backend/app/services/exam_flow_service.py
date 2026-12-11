@@ -1,5 +1,6 @@
 """Transactional exam start, deadline recovery and legacy submission receipts."""
 
+import random
 import time
 import uuid
 
@@ -15,12 +16,58 @@ from app.schemas.exam_flow import (
     ExamStartedSchema, ExamSubmitSchema, ExamSyncSchema, StoredSubmissionSchema,
     StudentQuestionSchema, SubmissionReceiptSchema,
 )
-from app.schemas.socket import SocketJoinSchema, SocketMembershipSchema
+from app.schemas.socket import SocketJoinSchema, SocketMembershipSchema, StudentViolationStateSchema, ViolationReportSchema
 from app.services import socket_service
 
 
 def now_ms():
     return time.time_ns() // 1_000_000
+
+
+def _option_permutation(run_id: str, student_id: str, question_id: str) -> list[str]:
+    options = ["A", "B", "C", "D"]
+    random.Random(f"{run_id}:{student_id}:{question_id}:opts").shuffle(options)
+    return options
+
+
+def personalize_exam(run: ExamStartedSchema, student_id: str) -> ExamStartedSchema:
+    if not run.tron_cau_hoi and not run.dao_dap_an:
+        return run
+    questions = list(run.cau_hoi_list)
+    if run.tron_cau_hoi:
+        random.Random(f"{run.run_id}:{student_id}:qs").shuffle(questions)
+    if run.dao_dap_an:
+        shuffled = []
+        for question in questions:
+            perm = _option_permutation(run.run_id, student_id, question.id_cau_hoi)
+            original = {
+                "A": question.dap_an_a,
+                "B": question.dap_an_b,
+                "C": question.dap_an_c,
+                "D": question.dap_an_d,
+            }
+            shuffled.append(question.model_copy(update={
+                "dap_an_a": original[perm[0]],
+                "dap_an_b": original[perm[1]],
+                "dap_an_c": original[perm[2]],
+                "dap_an_d": original[perm[3]],
+            }))
+        questions = shuffled
+    return run.model_copy(update={"cau_hoi_list": questions})
+
+
+def canonicalize_answers(run: ExamStartedSchema, student_id: str, answers: dict[str, str | None]) -> dict[str, str | None]:
+    if not run.dao_dap_an:
+        return answers
+    slots = "ABCD"
+    mapped = {}
+    for question_id, chosen in answers.items():
+        if chosen is None:
+            mapped[question_id] = None
+        else:
+            perm = _option_permutation(run.run_id, student_id, question_id)
+            mapped[question_id] = perm[slots.index(chosen)]
+    return mapped
 
 
 def _read_active_run(code, room_id):
@@ -53,11 +100,16 @@ def start_exam(code: str, token: str | None) -> ExamStartedSchema:
             ).where(CauHoi.id_de_thi == room.id_de_thi).order_by(CauHoi.id_cau_hoi)).all()
             if not rows:
                 raise HTTPException(status_code=409, detail="Exam has no questions.")
+            settings = runtime_store.read_room_settings(room.id_phong_thi)
             started = now_ms()
             run = ExamStartedSchema(
                 run_id=str(uuid.uuid4()), id_phong_thi=room.id_phong_thi, id_de_thi=room.id_de_thi,
                 ma_code_phong_thi=code, ten_de_thi=title, ten_lop=room.ten_lop,
-                thoi_gian_lam_bai=room.thoi_gian_lam_bai, starts_at=started,
+                thoi_gian_lam_bai=room.thoi_gian_lam_bai,
+                tron_cau_hoi=settings.tron_cau_hoi,
+                dao_dap_an=settings.dao_dap_an,
+                canh_bao_chuyen_tab=settings.canh_bao_chuyen_tab,
+                starts_at=started,
                 ends_at=started + room.thoi_gian_lam_bai * 60000, server_time=started,
                 cau_hoi_list=[StudentQuestionSchema.model_validate(row._mapping) for row in rows],
             )
@@ -105,7 +157,8 @@ def sync_exam(membership: SocketMembershipSchema, token: str | None) -> ExamSync
                 KetQuaThi.id_hs == verified.id_hs, KetQuaThi.id_phong_thi == verified.id_phong_thi,
             )) == TrangThaiBaiLam.HOAN_THANH
         receipt = SubmissionReceiptSchema.model_validate(stored.model_dump(exclude={"answers"})) if stored and completed else None
-        return ExamSyncSchema(server_time=now_ms(), exam=run, submission=receipt)
+        student_run = personalize_exam(run, verified.id_hs) if verified.user_type == "student" else run
+        return ExamSyncSchema(server_time=now_ms(), exam=student_run, submission=receipt)
     except (SQLAlchemyError, OSError, ValueError) as exc:
         raise HTTPException(status_code=503, detail="Exam synchronization unavailable.") from exc
 
@@ -124,12 +177,39 @@ def submit_exam(membership: SocketMembershipSchema, token: str | None, payload: 
         if not set(payload.answers).issubset(allowed):
             raise HTTPException(status_code=422, detail="Answers contain unknown question IDs.")
         received = now_ms()
+        canonical = canonicalize_answers(run, verified.id_hs, payload.answers)
         stored = runtime_store.receive_submission(StoredSubmissionSchema(
             submission_id=str(uuid.uuid4()), run_id=run.run_id, id_hs=verified.id_hs,
             received_at=received, received_late=received > run.ends_at,
-            reason=payload.reason, answers=payload.answers,
+            reason=payload.reason, answers=canonical,
         ))
         # No answer key, grade or KetQuaThi state update: Task 5.1 will process receipts.
         return SubmissionReceiptSchema.model_validate(stored.model_dump(exclude={"answers"}))
     except (SQLAlchemyError, OSError, ValueError) as exc:
         raise HTTPException(status_code=503, detail="Unable to receive the submission. Please retry.") from exc
+
+
+def record_student_violation(membership: SocketMembershipSchema, token: str | None, payload: ViolationReportSchema) -> StudentViolationStateSchema:
+    verified = _verify_membership(membership, token)
+    if verified.user_type != "student" or verified.student is None:
+        raise HTTPException(status_code=403, detail="Only students can report exam violations.")
+    try:
+        if _room_state(verified) != TrangThaiPhongThi.DANG_THI:
+            raise HTTPException(status_code=409, detail="Exam is not active.")
+        run = _read_active_run(verified.ma_code_phong_thi, verified.id_phong_thi)
+        if payload.run_id != run.run_id:
+            raise HTTPException(status_code=409, detail="Exam session does not match.")
+        if not run.canh_bao_chuyen_tab:
+            raise HTTPException(status_code=409, detail="Violation monitoring is disabled for this room.")
+        return runtime_store.record_violation(
+            verified.id_phong_thi,
+            verified.ma_code_phong_thi,
+            verified.id_hs,
+            verified.student.ho_va_ten,
+            payload.loai_vi_pham,
+            now_ms(),
+        )
+    except HTTPException:
+        raise
+    except (SQLAlchemyError, OSError, ValueError) as exc:
+        raise HTTPException(status_code=503, detail="Unable to record exam violation.") from exc

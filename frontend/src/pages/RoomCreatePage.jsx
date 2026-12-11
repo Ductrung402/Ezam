@@ -12,7 +12,7 @@ export default function RoomCreatePage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const requestedExamId = searchParams.get('examId') || ''
-  const [values, setValues] = useState({ idDeThi: requestedExamId, tenLop: '', thoiGianLamBai: '30' })
+  const [values, setValues] = useState({ idDeThi: requestedExamId, tenLop: '', thoiGianLamBai: '30', tronCauHoi: false, daoDapAn: false, canhBaoChuyenTab: false })
   const [exams, setExams] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
@@ -100,6 +100,23 @@ export default function RoomCreatePage() {
               </div>
               <FormField name="tenLop" label="Tên lớp / nhóm" placeholder="Ví dụ: Lớp 6A" value={values.tenLop} onChange={(event) => update('tenLop', event.target.value)} error={errors.tenLop} required />
               <FormField name="thoiGianLamBai" label="Thời gian làm bài (phút)" type="number" min="1" max="2147483647" step="1" value={values.thoiGianLamBai} onChange={(event) => update('thoiGianLamBai', event.target.value)} error={errors.thoiGianLamBai} required />
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <p className="text-sm font-medium text-slate-700">Tuỳ chọn phòng thi</p>
+                <div className="mt-3 space-y-2.5 text-sm text-slate-700">
+                  <label className="flex cursor-pointer items-center gap-2.5">
+                    <input type="checkbox" checked={values.tronCauHoi} onChange={(event) => update('tronCauHoi', event.target.checked)} className="h-4 w-4 rounded border-slate-300 accent-brand-700" />
+                    <span>Trộn thứ tự câu hỏi cho từng học sinh</span>
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2.5">
+                    <input type="checkbox" checked={values.daoDapAn} onChange={(event) => update('daoDapAn', event.target.checked)} className="h-4 w-4 rounded border-slate-300 accent-brand-700" />
+                    <span>Đảo thứ tự đáp án A/B/C/D</span>
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2.5">
+                    <input type="checkbox" checked={values.canhBaoChuyenTab} onChange={(event) => update('canhBaoChuyenTab', event.target.checked)} className="h-4 w-4 rounded border-slate-300 accent-brand-700" />
+                    <span>Cảnh báo chuyển tab / rời màn hình làm bài</span>
+                  </label>
+                </div>
+              </div>
             </fieldset>
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
               <button type="button" disabled={creating} onClick={() => setVersion((value) => value + 1)} className="text-sm font-medium text-slate-500 hover:text-brand-700 disabled:opacity-50"><RefreshCw size={14} className="mr-1.5 inline" aria-hidden="true" />Tải lại kho đề</button>

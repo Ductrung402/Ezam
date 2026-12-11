@@ -1,8 +1,8 @@
-import { CheckCircle2, Download, Trophy, UsersRound, WifiOff } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Download, Trophy, UsersRound, WifiOff } from 'lucide-react'
 import { formatScore, rankStudents, resultsCsv, roomStatistics } from '../../utils/results.js'
 import { downloadBlob } from '../../utils/fileDownload.js'
 
-export default function TeacherLiveLeaderboard({ students, code, stale = false, closed = false }) {
+export default function TeacherLiveLeaderboard({ students, code, stale = false, closed = false, violations = {} }) {
   const rows = rankStudents(students)
   const stats = roomStatistics(students)
   function exportResults() {
@@ -16,7 +16,8 @@ export default function TeacherLiveLeaderboard({ students, code, stale = false, 
         {rows.map((student) => {
           const completed = student.trangThai === 'HOAN_THANH'
           const offline = !closed && student.trangThai === 'MAT_KET_NOI'
-          return <li key={student.idHs} data-testid={`student-${student.idHs}`} className={`grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-3 px-5 py-5 sm:px-6 ${completed ? 'bg-emerald-50/60' : offline ? 'bg-amber-50' : ''}`}><span className="text-sm font-semibold tabular-nums text-slate-400" aria-label={student.rank ? `Hạng ${student.rank}` : 'Chưa xếp hạng'}>{student.rank ?? '—'}</span><div className="min-w-0"><p className="break-words text-sm font-semibold text-slate-800">{student.hoVaTen}</p><span className={`mt-2 inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-semibold sm:text-xs ${completed ? 'bg-emerald-100 text-emerald-800' : offline ? 'bg-amber-100 text-amber-800' : closed ? 'bg-slate-100 text-slate-600' : 'bg-brand-50 text-brand-700'}`}>{completed ? <CheckCircle2 size={13} aria-hidden="true" /> : offline ? <WifiOff size={13} aria-hidden="true" /> : null}{completed ? 'ĐÃ HOÀN THÀNH' : closed ? 'CHƯA HOÀN THÀNH' : offline ? 'MẤT KẾT NỐI' : 'ĐANG LÀM BÀI'}</span></div><span data-testid={`score-${student.idHs}`} className={`text-xl font-bold tabular-nums ${completed ? 'text-emerald-700' : 'text-slate-300'}`}>{completed ? formatScore(student.diemSo) : '—'}</span></li>
+          const violationCount = violations?.[student.idHs]?.soLanViPham || 0
+          return <li key={student.idHs} data-testid={`student-${student.idHs}`} className={`grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-3 px-5 py-5 sm:px-6 ${completed ? 'bg-emerald-50/60' : offline ? 'bg-amber-50' : ''}`}><span className="text-sm font-semibold tabular-nums text-slate-400" aria-label={student.rank ? `Hạng ${student.rank}` : 'Chưa xếp hạng'}>{student.rank ?? '—'}</span><div className="min-w-0"><p className="break-words text-sm font-semibold text-slate-800">{student.hoVaTen}</p><div className="mt-2 flex flex-wrap items-center gap-2"><span className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[10px] font-semibold sm:text-xs ${completed ? 'bg-emerald-100 text-emerald-800' : offline ? 'bg-amber-100 text-amber-800' : closed ? 'bg-slate-100 text-slate-600' : 'bg-brand-50 text-brand-700'}`}>{completed ? <CheckCircle2 size={13} aria-hidden="true" /> : offline ? <WifiOff size={13} aria-hidden="true" /> : null}{completed ? 'ĐÃ HOÀN THÀNH' : closed ? 'CHƯA HOÀN THÀNH' : offline ? 'MẤT KẾT NỐI' : 'ĐANG LÀM BÀI'}</span>{violationCount > 0 && <span data-testid={`violation-${student.idHs}`} className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2 py-1 text-[10px] font-semibold text-rose-800 sm:text-xs"><AlertTriangle size={12} aria-hidden="true" />{violationCount} cảnh báo</span>}</div></div><span data-testid={`score-${student.idHs}`} className={`text-xl font-bold tabular-nums ${completed ? 'text-emerald-700' : 'text-slate-300'}`}>{completed ? formatScore(student.diemSo) : '—'}</span></li>
         })}
       </ol>}
       <p className="border-t border-slate-100 px-5 py-3 text-xs leading-5 text-slate-500 sm:px-6">{stale ? 'Đang hiển thị dữ liệu ở lần cập nhật gần nhất.' : closed ? 'Phòng đã đóng. Kết quả đã lưu vẫn được giữ lại.' : 'Điểm tự cập nhật khi thí sinh nộp bài. Trung bình tính trên các bài đã hoàn thành.'}</p>

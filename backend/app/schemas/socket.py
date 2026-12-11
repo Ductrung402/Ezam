@@ -63,3 +63,26 @@ class SocketStudentStatesSchema(RoomSchema):
 class StudentRecoveryErrorSchema(SocketErrorSchema):
     ma_code_phong_thi: RoomCode
     id_hs: str
+
+
+ViolationKind = Literal["TAB_SWITCH", "WINDOW_BLUR", "COPY_PASTE", "EXIT_FULLSCREEN"]
+
+
+class ViolationReportSchema(RoomSchema):
+    ma_code_phong_thi: RoomCode
+    run_id: NonEmptyText
+    loai_vi_pham: ViolationKind
+
+
+class StudentViolationStateSchema(RoomSchema):
+    id_hs: str
+    ho_va_ten: str
+    ma_code_phong_thi: RoomCode
+    so_lan_vi_pham: Annotated[int, Field(ge=0)] = 0
+    loai_vi_pham_gan_nhat: Optional[ViolationKind] = None
+    lan_cuoi_luc: Optional[Annotated[int, Field(ge=0)]] = None
+
+
+class RoomViolationsSchema(RoomSchema):
+    ma_code_phong_thi: RoomCode
+    vi_pham_list: list[StudentViolationStateSchema] = Field(default_factory=list)

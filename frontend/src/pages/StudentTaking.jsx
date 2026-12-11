@@ -1,4 +1,5 @@
-import { LoaderCircle, Send } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { AlertTriangle, LoaderCircle, Send } from 'lucide-react'
 import { Navigate, useParams } from 'react-router-dom'
 import ExamCountdown from '../components/ExamCountdown.jsx'
 import FormMessage from '../components/FormMessage.jsx'
@@ -7,6 +8,7 @@ import { useStudentSession } from '../contexts/StudentSessionContext.jsx'
 import useExamCountdown from '../hooks/useExamCountdown.js'
 import useExamSocket from '../hooks/useExamSocket.js'
 import useStudentExamAnswers from '../hooks/useStudentExamAnswers.js'
+import { reportViolation } from '../services/socket.js'
 import { normalizeRoomCode } from '../utils/studentValidation.js'
 
 export default function StudentTaking() {
@@ -18,6 +20,43 @@ export default function StudentTaking() {
   const recovering = connection.status !== 'joined' || !connection.recoveryReady
   const seconds = useExamCountdown(connection.exam, connection.clock, recovering)
   const draft = useStudentExamAnswers(session, connection, seconds)
+  const [violationCount, setViolationCount] = useState(0)
+  const [violationNotice, setViolationNotice] = useState('')
+  const lastViolationAt = useRef(0)
+  const monitorActive = Boolean(valid && connection.exam?.canhBaoChuyenTab && !connection.closed && !recovering && connection.studentState?.trangThai !== 'HOAN_THANH' && !draft.pending && !draft.receipt && seconds !== 0 && seconds !== null)
+  const runId = connection.exam?.runId
+  useEffect(() => {
+    if (!monitorActive || !runId) return
+    const trigger = (kind, label) => {
+      const now = Date.now()
+      if (now - lastViolationAt.current < 1500) return
+      lastViolationAt.current = now
+      setViolationCount((count) => count + 1)
+      setViolationNotice(`Phát hiện ${label}. Hệ thống đã ghi nhận và thông báo tới giáo viên.`)
+      reportViolation(normalized, runId, kind).then((ack) => {
+        if (ack?.status === 'ok' && Number.isSafeInteger(ack.soLanViPham)) setViolationCount(ack.soLanViPham)
+      })
+    }
+    const onVisibility = () => { if (document.hidden) trigger('TAB_SWITCH', 'chuyển tab trình duyệt') }
+    const onBlur = () => trigger('WINDOW_BLUR', 'rời cửa sổ làm bài')
+    const onCopyPaste = (event) => {
+      event.preventDefault()
+      const label = event.type === 'paste' ? 'dán nội dung' : 'sao chép nội dung'
+      trigger('COPY_PASTE', label)
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('blur', onBlur)
+    document.addEventListener('copy', onCopyPaste)
+    document.addEventListener('cut', onCopyPaste)
+    document.addEventListener('paste', onCopyPaste)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('blur', onBlur)
+      document.removeEventListener('copy', onCopyPaste)
+      document.removeEventListener('cut', onCopyPaste)
+      document.removeEventListener('paste', onCopyPaste)
+    }
+  }, [monitorActive, normalized, runId])
   if (!valid) return <Navigate to="/join" replace state={{ notice: 'Hãy vào phòng thi trước khi làm bài.' }} />
   if (code !== normalized) return <Navigate to={`/exam-room/${normalized}/taking`} replace />
   if (draft.receipt || connection.studentState?.trangThai === 'HOAN_THANH') return <Navigate to={`/exam-room/${normalized}/result`} replace state={{ result: draft.result, code: normalized, idPhongThi: session.idPhongThi }} />
@@ -37,6 +76,7 @@ export default function StudentTaking() {
       {draft.storageError && <div className="mb-4"><FormMessage>{draft.storageError}</FormMessage></div>}
       {connection.closed ? <p role="status" className="mb-5 rounded-xl border border-slate-200 bg-slate-100 p-4 text-sm leading-6 text-slate-700">Giáo viên đã đóng phòng thi. Bài chưa nộp chưa có điểm; đáp án đã chọn vẫn được giữ lại.</p> : recovering && !draft.receipt && <p role="status" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">Đang khôi phục kết nối. Đáp án đã chọn được giữ lại; thời gian còn lại sẽ cập nhật khi kết nối thành công.</p>}
       {connection.studentState?.trangThai === 'HOAN_THANH' && !draft.receipt && <p role="status" className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">Bài thi này đã hoàn thành.</p>}
+      {violationNotice && <div role="alert" data-testid="violation-warning" className="mb-5 flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm leading-6 text-rose-800"><AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" /><div><p className="font-semibold">Cảnh báo giám sát (Lần {violationCount})</p><p>{violationNotice}</p></div></div>}
         <>
           {draft.pending && <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900"><p>{draft.pending.reason === 'timeout' ? 'Đã hết giờ. Đang gửi bài nộp tự động.' : 'Câu trả lời đã được khóa để gửi bài nộp.'}</p><p className="mt-1">{draft.sending ? 'Đang chờ máy chủ xác nhận…' : 'Bài nộp được giữ cho đến khi máy chủ xác nhận.'}</p></div>}
           {draft.error && <div className="mb-5 space-y-3"><FormMessage>{draft.error}</FormMessage>{draft.pending && <button type="button" disabled={draft.sending || connection.status !== 'joined'} onClick={draft.retry} className="button-secondary">Thử gửi lại bài</button>}</div>}

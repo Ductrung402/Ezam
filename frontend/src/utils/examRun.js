@@ -11,6 +11,9 @@ export function parsePublicExam(value) {
   if (new Set(value.cauHoiList.map((question) => question.idCauHoi)).size !== value.cauHoiList.length) return null
   return {
     ...Object.fromEntries(runFields.map((key) => [key, value[key]])),
+    tronCauHoi: Boolean(value.tronCauHoi),
+    daoDapAn: Boolean(value.daoDapAn),
+    canhBaoChuyenTab: Boolean(value.canhBaoChuyenTab),
     cauHoiList: value.cauHoiList.map((question) => Object.fromEntries(PUBLIC_QUESTION_FIELDS.map((key) => [key, question[key]]))),
   }
 }

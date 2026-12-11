@@ -9,7 +9,7 @@ from app.core.security import get_current_teacher
 from app.models.models import GiaoVien
 from app.schemas.room import (
     RoomCreateSchema, RoomDetailResponseSchema, RoomResponseSchema,
-    StudentJoinResponseSchema, StudentJoinSchema,
+    RoomSettingsSchema, StudentJoinResponseSchema, StudentJoinSchema,
 )
 from app.services import room_service
 from app.services import statistics_service
@@ -39,6 +39,23 @@ def history(teacher: GiaoVien = Depends(get_current_teacher), db: Session = Depe
 @router.get("/{id_phong_thi}/statistics", response_model=RoomStatisticsResponseSchema)
 def statistics(id_phong_thi: str, teacher: GiaoVien = Depends(get_current_teacher), db: Session = Depends(get_db)):
     return statistics_service.get_room_statistics(db, teacher.id_gv, id_phong_thi)
+
+
+@router.get("/{id_phong_thi}/settings", response_model=RoomSettingsSchema)
+def get_settings(
+    id_phong_thi: str, teacher: GiaoVien = Depends(get_current_teacher),
+    db: Session = Depends(get_db),
+) -> RoomSettingsSchema:
+    return room_service.get_room_settings(db, teacher.id_gv, id_phong_thi)
+
+
+@router.put("/{id_phong_thi}/settings", response_model=RoomSettingsSchema)
+def update_settings(
+    id_phong_thi: str, payload: RoomSettingsSchema,
+    teacher: GiaoVien = Depends(get_current_teacher),
+    db: Session = Depends(get_db),
+) -> RoomSettingsSchema:
+    return room_service.update_room_settings(db, teacher.id_gv, id_phong_thi, payload)
 
 
 @router.get("/{id_phong_thi}", response_model=RoomDetailResponseSchema)
