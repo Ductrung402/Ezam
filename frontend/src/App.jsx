@@ -22,6 +22,11 @@ import MaterialDetailPage from './pages/MaterialDetailPage.jsx'
 import RoomHistoryPage from './pages/RoomHistoryPage.jsx'
 import RoomStatisticsPage from './pages/RoomStatisticsPage.jsx'
 import TeacherCreatePage from './pages/TeacherCreatePage.jsx'
+import ClassroomsPage from './pages/ClassroomsPage.jsx'
+import CommunityPage from './pages/CommunityPage.jsx'
+import StudentAuthPage from './pages/StudentAuthPage.jsx'
+import StudentDashboardPage from './pages/StudentDashboardPage.jsx'
+import StudentPracticePage from './pages/StudentPracticePage.jsx'
 
 export default function App() {
   const { search, pathname } = useLocation()
@@ -33,6 +38,10 @@ export default function App() {
         <Route path="/exam-room/:code/waiting" element={<StudentWaiting />} />
         <Route path="/exam-room/:code/taking" element={<StudentTaking />} />
         <Route path="/exam-room/:code/result" element={<StudentResult />} />
+        <Route path="/practice/:code" element={<StudentPracticePage />} />
+        <Route path="/student/login" element={<StudentAuthPage mode="login" />} />
+        <Route path="/student/register" element={<StudentAuthPage mode="register" />} />
+        <Route path="/student/dashboard" element={<StudentDashboardPage />} />
       </Route>
       <Route element={<PublicRoute />}>
         <Route path="/login" element={<LoginPage />} />
@@ -46,6 +55,8 @@ export default function App() {
           <Route path="/materials" element={<MaterialsPage />} />
           <Route path="/materials/lesson-plans/:id" element={<MaterialDetailPage key={pathname} />} />
           <Route path="/materials/slides/:id" element={<MaterialDetailPage key={pathname} isSlide />} />
+          <Route path="/classrooms" element={<ClassroomsPage />} />
+          <Route path="/community" element={<CommunityPage />} />
           <Route path="/exams" element={<ExamsPage />} />
           <Route path="/exams/create-ai" element={<Navigate to="/create?type=exam" replace />} />
           <Route path="/exams/:examId" element={<ExamDetailPage />} />

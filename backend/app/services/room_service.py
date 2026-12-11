@@ -9,7 +9,8 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session, selectinload
 
 from app.models.models import (
-    DeThi, HocSinh, KetQuaThi, PhongThi, TrangThaiBaiLam, TrangThaiPhongThi,
+    CauHinhPhongThi, DeThi, HocSinh, KetQuaThi, LienKetHocSinh, LopHoc, PhongThi,
+    TaiKhoanHocSinh, TrangThaiBaiLam, TrangThaiPhongThi,
 )
 from app.schemas.room import (
     RoomCreateSchema, RoomDetailResponseSchema, RoomResponseSchema,
@@ -54,14 +55,29 @@ def create_room(db: Session, teacher_id: str, payload: RoomCreateSchema) -> Room
             ).with_for_update())
             if exam is None:
                 raise HTTPException(status_code=404, detail="Exam not found.")
+            if payload.id_lop:
+                classroom = db.scalar(select(LopHoc).where(
+                    LopHoc.id_lop == payload.id_lop, LopHoc.id_gv == teacher_id,
+                ))
+                if classroom is None:
+                    raise HTTPException(status_code=404, detail="Classroom not found.")
+            initial_state = TrangThaiPhongThi.DANG_THI if payload.che_do == "TU_LUYEN" else TrangThaiPhongThi.DANG_CHO
             room = PhongThi(
                 id_gv=teacher_id, id_de_thi=exam.id_de_thi,
                 ma_code_phong_thi=generate_room_code(db), ten_lop=payload.ten_lop,
                 thoi_gian_lam_bai=payload.thoi_gian_lam_bai,
-                trang_thai_phong=TrangThaiPhongThi.DANG_CHO,
+                trang_thai_phong=initial_state,
             )
             db.add(room)
             db.flush()
+            if payload.che_do != "LIVE" or payload.han_nop or payload.id_lop:
+                db.add(CauHinhPhongThi(
+                    id_phong_thi=room.id_phong_thi,
+                    che_do=payload.che_do,
+                    han_nop=payload.han_nop,
+                    id_lop=payload.id_lop,
+                ))
+                db.flush()
             response = RoomResponseSchema.model_validate(room)
             db.commit()
             if payload.tron_cau_hoi or payload.dao_dap_an or payload.canh_bao_chuyen_tab:
@@ -148,9 +164,18 @@ def join_room(db: Session, payload: StudentJoinSchema) -> StudentJoinResponseSch
         if room.trang_thai_phong not in (TrangThaiPhongThi.DANG_CHO, TrangThaiPhongThi.DANG_THI):
             raise HTTPException(status_code=409, detail="Room is closed or unavailable.")
 
-        student = HocSinh(ho_va_ten=payload.ho_va_ten, ma_code_phong_thi=room.ma_code_phong_thi)
+        linked_account = None
+        if payload.id_tk_hs:
+            if db.get(TaiKhoanHocSinh, payload.id_tk_hs) is not None:
+                linked_account = payload.id_tk_hs
+        student = HocSinh(
+            ho_va_ten=payload.ho_va_ten,
+            ma_code_phong_thi=room.ma_code_phong_thi,
+        )
         db.add(student)
         db.flush()  # Assign student ID; this is not a commit.
+        if linked_account:
+            db.add(LienKetHocSinh(id_hs=student.id_hs, id_tk_hs=linked_account))
         result = KetQuaThi(
             id_hs=student.id_hs, id_phong_thi=room.id_phong_thi,
             trang_thai=TrangThaiBaiLam.DANG_THI, diem_so=0.0,

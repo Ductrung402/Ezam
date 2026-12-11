@@ -19,6 +19,10 @@ from app.api.submission import router as submission_router
 from app.api.material import router as material_router
 from app.api.lesson_plan import router as lesson_plan_router
 from app.api.slide import router as slide_router
+from app.api.classroom import router as classroom_router
+from app.api.student_auth import router as student_auth_router
+from app.api.practice import router as practice_router
+from app.api.community import router as community_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -61,6 +65,10 @@ fastapi_app.include_router(submission_router, prefix="/api")
 fastapi_app.include_router(material_router, prefix="/api")
 fastapi_app.include_router(lesson_plan_router, prefix="/api")
 fastapi_app.include_router(slide_router, prefix="/api")
+fastapi_app.include_router(classroom_router, prefix="/api")
+fastapi_app.include_router(student_auth_router, prefix="/api")
+fastapi_app.include_router(practice_router, prefix="/api")
+fastapi_app.include_router(community_router, prefix="/api")
 
 # Engine.IO handles /socket.io; all REST/docs/lifespan traffic goes to FastAPI.
 app = socketio.ASGIApp(sio, other_asgi_app=fastapi_app)

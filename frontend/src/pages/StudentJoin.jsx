@@ -5,15 +5,17 @@ import FormField from '../components/FormField.jsx'
 import FormMessage from '../components/FormMessage.jsx'
 import { useStudentSession } from '../contexts/StudentSessionContext.jsx'
 import { joinStudentRoom } from '../services/studentService.js'
+import { getStoredStudentAccount } from '../services/studentAccountService.js'
 import { getStudentEntryError, normalizeRoomCode, validateStudentInput } from '../utils/studentValidation.js'
 
 export default function StudentJoin() {
   const navigate = useNavigate()
   const location = useLocation()
   const { session, rememberSession, storageError, clearSession } = useStudentSession()
+  const studentAccount = getStoredStudentAccount()
   const queryCode = normalizeRoomCode(new URLSearchParams(location.search).get('code') || '')
   const initialCode = location.state?.code || queryCode || ''
-  const [values, setValues] = useState({ hoVaTen: '', maCodePhongThi: initialCode })
+  const [values, setValues] = useState({ hoVaTen: studentAccount?.hoTen || '', maCodePhongThi: initialCode })
   const [errors, setErrors] = useState({})
   const [error, setError] = useState('')
   const [joining, setJoining] = useState(false)
@@ -58,7 +60,10 @@ export default function StudentJoin() {
     setError('')
     request.current = new AbortController()
     try {
-      const joined = await joinStudentRoom(values, request.current.signal)
+      const joined = await joinStudentRoom(
+        studentAccount?.idTkHs ? { ...values, idTkHs: studentAccount.idTkHs } : values,
+        request.current.signal,
+      )
       if (!alive.current) return
       const saved = rememberSession(joined)
       navigate(`/exam-room/${saved.maCodePhongThi}/waiting`, { replace: true })
@@ -99,6 +104,13 @@ export default function StudentJoin() {
           <button type="submit" disabled={joining} className="button-primary w-full !py-3.5">{joining ? <LoaderCircle size={18} className="animate-spin" aria-hidden="true" /> : <ArrowRight size={18} aria-hidden="true" />}{joining ? 'Đang vào phòng…' : 'Vào phòng thi'}</button>
           {joining && <p role="status" className="text-sm text-slate-500">Đang kiểm tra mã và đưa bạn vào phòng thi…</p>}
         </form>
+        <div className="mt-5 border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
+          {studentAccount ? (
+            <Link to="/student/dashboard" className="font-semibold text-brand-700 hover:underline">Xem hồ sơ & lịch sử thi của {studentAccount.hoTen}</Link>
+          ) : (
+            <Link to="/student/login" className="font-semibold text-brand-700 hover:underline">Đăng nhập tài khoản học sinh để lưu lịch sử thi</Link>
+          )}
+        </div>
       </section>
     </div>
   )

@@ -18,6 +18,7 @@ from app.schemas.quiz import QuizQuestionSchema
 TIMEOUT_SECONDS = 15
 MATERIAL_TIMEOUT_SECONDS = 30
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
+FALLBACK_MODELS = ("gemini-2.5-flash", "gemini-2.5-flash-lite")
 QUESTION_ADAPTER = TypeAdapter(List[QuizQuestionSchema])
 logger = logging.getLogger("uvicorn.error.gemini")
 SYSTEM_PROMPT = """Bạn là giáo viên biên soạn câu hỏi trắc nghiệm bằng tiếng Việt.
@@ -109,22 +110,39 @@ async def _request_quiz(raw_text: str, num_questions: int, api_key: str, model: 
         client.close()
 
 
+def _candidate_models(primary: str) -> list[str]:
+    models = [primary]
+    for fallback in FALLBACK_MODELS:
+        if fallback not in models:
+            models.append(fallback)
+    return models
+
+
 async def _generate_with_timeout(raw_text: str, num_questions: int, api_key: str, model: str):
+    models_to_try = _candidate_models(model)
+    response = None
     try:
-        response = await asyncio.wait_for(
-            _request_quiz(raw_text, num_questions, api_key, model), timeout=TIMEOUT_SECONDS,
-        )
-    except (asyncio.TimeoutError, httpx.TimeoutException) as exc:
+        async with asyncio.timeout(TIMEOUT_SECONDS):
+            for attempt_idx, current_model in enumerate(models_to_try):
+                try:
+                    response = await _request_quiz(raw_text, num_questions, api_key, current_model)
+                    break
+                except errors.APIError as exc:
+                    logger.warning(f"Quiz model {current_model} failed with code {exc.code}: {exc}")
+                    if exc.code in (408, 504):
+                        raise GeminiTimeoutError("Gemini generation exceeded the 15-second timeout.") from exc
+                    if exc.code in (503, 404, 429) and attempt_idx < len(models_to_try) - 1:
+                        continue
+                    raise GeminiServiceError("Gemini API request failed.") from exc
+    except (asyncio.TimeoutError, TimeoutError, httpx.TimeoutException) as exc:
         raise GeminiTimeoutError("Gemini generation exceeded the 15-second timeout.") from exc
-    except errors.APIError as exc:
-        if exc.code in (408, 504):
-            raise GeminiTimeoutError("Gemini generation exceeded the 15-second timeout.") from exc
-        raise GeminiServiceError("Gemini API request failed.") from exc
+    except GeminiServiceError:
+        raise
     except (httpx.HTTPError, OSError) as exc:
         raise GeminiServiceError("Unable to connect to Gemini API.") from exc
     except Exception as exc:
         raise GeminiServiceError("Unable to complete Gemini generation.") from exc
-    if not response.candidates or response.candidates[0].finish_reason != types.FinishReason.STOP:
+    if not response or not response.candidates or response.candidates[0].finish_reason != types.FinishReason.STOP:
         raise GeminiResponseError("Gemini returned a blocked or incomplete response.")
     return validate_quiz_json(response.text, num_questions)
 
@@ -146,9 +164,7 @@ async def generate_material_content(raw_text: str, system_instruction: str, resp
     client = None
     try:
         api_key, model = _get_gemini_settings()
-        models_to_try = [model]
-        alternate_model = "gemini-3.8-flash" if model != "gemini-3.8-flash" else "gemini-3.5-flash-lite"
-        models_to_try.append(alternate_model)
+        models_to_try = _candidate_models(model)
 
         for attempt_idx, current_model in enumerate(models_to_try):
             try:

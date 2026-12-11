@@ -38,6 +38,7 @@ class GiaoVien(Base):
     phong_thi_list = relationship("PhongThi", back_populates="giao_vien")
     giao_an_list = relationship("GiaoAn", back_populates="giao_vien", cascade="all, delete-orphan")
     slide_list = relationship("SlideBaiGiang", back_populates="giao_vien", cascade="all, delete-orphan")
+    lop_hoc_list = relationship("LopHoc", back_populates="giao_vien", cascade="all, delete-orphan")
 
 
 class DeThi(Base):
@@ -144,3 +145,66 @@ class SlideBaiGiang(Base):
     ngay_tao = Column(Date, default=date.today)
 
     giao_vien = relationship("GiaoVien", back_populates="slide_list")
+
+
+class LopHoc(Base):
+    __tablename__ = "lop_hoc"
+
+    id_lop = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    id_gv = Column(String, ForeignKey("giao_vien.id_gv", ondelete="CASCADE"), nullable=False)
+    ten_lop = Column(String, nullable=False)
+    khoi_lop = Column(String, nullable=True)
+    nam_hoc = Column(String, nullable=True)
+    ngay_tao = Column(Date, default=date.today)
+
+    giao_vien = relationship("GiaoVien", back_populates="lop_hoc_list")
+    thanh_vien_list = relationship("ThanhVienLop", back_populates="lop_hoc", cascade="all, delete-orphan")
+
+
+class ThanhVienLop(Base):
+    __tablename__ = "thanh_vien_lop"
+
+    id_tv = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    id_lop = Column(String, ForeignKey("lop_hoc.id_lop", ondelete="CASCADE"), nullable=False)
+    ho_va_ten = Column(String, nullable=False)
+    ma_hoc_sinh = Column(String, nullable=True)
+    email = Column(String, nullable=True)
+
+    lop_hoc = relationship("LopHoc", back_populates="thanh_vien_list")
+
+
+class TaiKhoanHocSinh(Base):
+    __tablename__ = "tai_khoan_hoc_sinh"
+
+    id_tk_hs = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    email = Column(String, unique=True, nullable=False)
+    mat_khau = Column(String, nullable=False)
+    ho_ten = Column(String, nullable=False)
+    lop = Column(String, nullable=True)
+    truong = Column(String, nullable=True)
+    ngay_tao = Column(Date, default=date.today)
+
+
+class LienKetHocSinh(Base):
+    __tablename__ = "lien_ket_hoc_sinh"
+
+    id_hs = Column(String, ForeignKey("hoc_sinh.id_hs", ondelete="CASCADE"), primary_key=True)
+    id_tk_hs = Column(String, ForeignKey("tai_khoan_hoc_sinh.id_tk_hs", ondelete="CASCADE"), nullable=False)
+
+
+class HocLieuCongKhai(Base):
+    __tablename__ = "hoc_lieu_cong_khai"
+
+    id_chia_se = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
+    id_gv = Column(String, ForeignKey("giao_vien.id_gv", ondelete="CASCADE"), nullable=False)
+    loai = Column(String, nullable=False)  # 'exam' | 'lesson_plan' | 'slide'
+    id_muc = Column(String, nullable=False)
+
+
+class CauHinhPhongThi(Base):
+    __tablename__ = "cau_hinh_phong_thi"
+
+    id_phong_thi = Column(String, ForeignKey("phong_thi.id_phong_thi", ondelete="CASCADE"), primary_key=True)
+    che_do = Column(String, nullable=False, default="LIVE")  # 'LIVE' | 'TU_LUYEN'
+    han_nop = Column(String, nullable=True)
+    id_lop = Column(String, ForeignKey("lop_hoc.id_lop", ondelete="SET NULL"), nullable=True)

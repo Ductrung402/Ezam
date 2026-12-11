@@ -9,6 +9,9 @@ export async function createRoom(values, signal) {
   if (values.tronCauHoi) payload.tronCauHoi = true
   if (values.daoDapAn) payload.daoDapAn = true
   if (values.canhBaoChuyenTab) payload.canhBaoChuyenTab = true
+  if (values.cheDo === 'TU_LUYEN') payload.cheDo = 'TU_LUYEN'
+  if (values.hanNop) payload.hanNop = values.hanNop
+  if (values.idLop) payload.idLop = values.idLop
   const { data } = await apiClient.post('/api/rooms', payload, { signal })
   return data
 }
@@ -39,5 +42,10 @@ export async function getRoomHistory(signal) {
 
 export async function getRoomStatistics(roomId, signal) {
   const { data } = await apiClient.get(`/api/rooms/${encodeURIComponent(roomId)}/statistics`, { signal })
+  return data
+}
+
+export async function exportRoomStatisticsXlsx(roomId) {
+  const { data } = await apiClient.get(`/api/rooms/${encodeURIComponent(roomId)}/statistics/export/xlsx`, { responseType: 'blob' })
   return data
 }

@@ -5,6 +5,7 @@ import FormField from '../components/FormField.jsx'
 import FormMessage from '../components/FormMessage.jsx'
 import RoomLoading from '../components/rooms/RoomLoading.jsx'
 import { listExams } from '../services/examService.js'
+import { listClassrooms } from '../services/classroomService.js'
 import { createRoom } from '../services/roomService.js'
 import { getRoomError, validateRoomInput } from '../utils/roomValidation.js'
 
@@ -12,8 +13,9 @@ export default function RoomCreatePage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const requestedExamId = searchParams.get('examId') || ''
-  const [values, setValues] = useState({ idDeThi: requestedExamId, tenLop: '', thoiGianLamBai: '30', tronCauHoi: false, daoDapAn: false, canhBaoChuyenTab: false })
+  const [values, setValues] = useState({ idDeThi: requestedExamId, tenLop: '', thoiGianLamBai: '30', tronCauHoi: false, daoDapAn: false, canhBaoChuyenTab: false, cheDo: 'LIVE', hanNop: '', idLop: '' })
   const [exams, setExams] = useState([])
+  const [classrooms, setClassrooms] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [error, setError] = useState('')
@@ -45,6 +47,9 @@ export default function RoomCreatePage() {
     }).finally(() => {
       if (!controller.signal.aborted) setLoading(false)
     })
+    listClassrooms(controller.signal).then((data) => {
+      if (!controller.signal.aborted && Array.isArray(data)) setClassrooms(data)
+    }).catch(() => {})
     return () => controller.abort()
   }, [requestedExamId, version])
 
@@ -98,8 +103,34 @@ export default function RoomCreatePage() {
                 </select>
                 {errors.idDeThi && <p id="idDeThi-error" className="mt-2 text-xs text-rose-700">{errors.idDeThi}</p>}
               </div>
+              {classrooms.length > 0 && (
+                <div>
+                  <label htmlFor="idLop" className="mb-2 block text-sm font-medium text-slate-700">Chọn nhanh từ lớp học đã lưu (tuỳ chọn)</label>
+                  <select id="idLop" className="input-field" value={values.idLop} onChange={(event) => {
+                    const selectedClass = classrooms.find((c) => c.idLop === event.target.value)
+                    setValues((cur) => ({ ...cur, idLop: event.target.value, tenLop: selectedClass ? selectedClass.tenLop : cur.tenLop }))
+                  }}>
+                    <option value="">-- Nhập tên lớp thủ công --</option>
+                    {classrooms.map((c) => <option key={c.idLop} value={c.idLop}>{c.tenLop} ({c.soHocSinh} HS)</option>)}
+                  </select>
+                </div>
+              )}
               <FormField name="tenLop" label="Tên lớp / nhóm" placeholder="Ví dụ: Lớp 6A" value={values.tenLop} onChange={(event) => update('tenLop', event.target.value)} error={errors.tenLop} required />
               <FormField name="thoiGianLamBai" label="Thời gian làm bài (phút)" type="number" min="1" max="2147483647" step="1" value={values.thoiGianLamBai} onChange={(event) => update('thoiGianLamBai', event.target.value)} error={errors.thoiGianLamBai} required />
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <p className="text-sm font-medium text-slate-700">Chế độ phòng thi</p>
+                <div className="mt-3 flex flex-wrap gap-4 text-sm">
+                  <label className="flex cursor-pointer items-center gap-2"><input type="radio" name="cheDo" checked={values.cheDo === 'LIVE'} onChange={() => update('cheDo', 'LIVE')} className="accent-brand-700" /><span>Thi trực tiếp (Live)</span></label>
+                  <label className="flex cursor-pointer items-center gap-2"><input type="radio" name="cheDo" checked={values.cheDo === 'TU_LUYEN'} onChange={() => update('cheDo', 'TU_LUYEN')} className="accent-brand-700" /><span>Tự luyện / Bài tập về nhà</span></label>
+                </div>
+                {values.cheDo === 'TU_LUYEN' && (
+                  <div className="mt-3">
+                    <label htmlFor="hanNop" className="mb-1.5 block text-xs font-medium text-slate-600">Hạn nộp bài (tuỳ chọn)</label>
+                    <input id="hanNop" type="datetime-local" className="input-field max-w-xs bg-white" value={values.hanNop} onChange={(e) => update('hanNop', e.target.value)} />
+                    <p className="mt-1.5 text-xs text-slate-500">Học sinh có thể vào làm bài tự do tại đường dẫn <code>/practice/&lt;MÃ_PHÒNG&gt;</code> mà không cần phòng chờ.</p>
+                  </div>
+                )}
+              </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                 <p className="text-sm font-medium text-slate-700">Tuỳ chọn phòng thi</p>
                 <div className="mt-3 space-y-2.5 text-sm text-slate-700">

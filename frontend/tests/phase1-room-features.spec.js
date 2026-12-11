@@ -51,9 +51,9 @@ test('student violation triggers warning + socket report and teacher leaderboard
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   await expect(page.getByTestId('violation-warning')).toContainText('Cảnh báo giám sát (Lần 1)')
   expect(studentState.calls.some((call) => call.event === 'report_violation' && call.payload.loaiViPham === 'WINDOW_BLUR')).toBe(true)
-  await page.waitForTimeout(1600)
+  await page.clock.fastForward(1600)
   await page.evaluate(() => document.dispatchEvent(new Event('paste', { cancelable: true })))
-  await expect(page.getByTestId('violation-warning')).toContainText('Láº§n 2')
+  await expect(page.getByTestId('violation-warning')).toContainText('Lần 2')
   expect(studentState.calls.some((call) => call.event === 'report_violation' && call.payload.loaiViPham === 'COPY_PASTE')).toBe(true)
 
   const teacherPage = await page.context().newPage()
