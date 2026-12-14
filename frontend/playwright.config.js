@@ -7,7 +7,7 @@ export default defineConfig({
   reporter: 'list',
   use: {
     ...devices['Desktop Chrome'],
-    channel: 'chrome',
+    channel: process.env.CI ? undefined : 'chrome',
     baseURL: 'http://localhost:5173',
     trace: 'retain-on-failure',
   },

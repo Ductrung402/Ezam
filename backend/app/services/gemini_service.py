@@ -18,7 +18,7 @@ from app.schemas.quiz import QuizQuestionSchema
 TIMEOUT_SECONDS = 15
 MATERIAL_TIMEOUT_SECONDS = 30
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
-FALLBACK_MODELS = ("gemini-2.5-flash", "gemini-2.5-flash-lite")
+FALLBACK_MODELS = ("gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.1-flash-lite")
 QUESTION_ADAPTER = TypeAdapter(List[QuizQuestionSchema])
 logger = logging.getLogger("uvicorn.error.gemini")
 SYSTEM_PROMPT = """Bạn là giáo viên biên soạn câu hỏi trắc nghiệm bằng tiếng Việt.

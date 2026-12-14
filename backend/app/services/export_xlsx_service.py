@@ -26,7 +26,6 @@ def generate_room_statistics_xlsx(
         wb = Workbook()
         header_fill = PatternFill(start_color="1E3A8A", end_color="1E3A8A", fill_type="solid")
         header_font = Font(name="Arial", size=11, bold=True, color="FFFFFF")
-        bold_font = Font(name="Arial", size=11, bold=True)
         body_font = Font(name="Arial", size=11)
 
         # Sheet 1: Bảng điểm thí sinh

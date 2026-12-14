@@ -1,0 +1,22 @@
+﻿
+> quiz-ai-exam-frontend@0.1.0 lint
+> eslint src
+
+
+C:\Users\damin\OneDrive\Documents\Ezam\Ezam\frontend\src\hooks\useExamSocket.js
+  32:6  warning  React Hook useEffect has a missing dependency: 'identity'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\damin\OneDrive\Documents\Ezam\Ezam\frontend\src\hooks\useStudentExamAnswers.js
+  33:6  warning  React Hook useEffect has missing dependencies: 'allowed', 'exam?.runId', and 'session?.idHs'. Either include them or remove the dependency array. If 'setData' needs the current value of 'session.idHs', you can also switch to useReducer instead of useState and read 'session.idHs' in the reducer  react-hooks/exhaustive-deps
+  74:6  warning  React Hook useEffect has missing dependencies: 'exam.runId', 'persist', and 'session.idHs'. Either include them or remove the dependency array                                                                                                                                                          react-hooks/exhaustive-deps
+  77:6  warning  React Hook useEffect has a missing dependency: 'attempt'. Either include it or remove the dependency array                                                                                                                                                                                              react-hooks/exhaustive-deps
+  80:6  warning  React Hook useEffect has a missing dependency: 'queue'. Either include it or remove the dependency array                                                                                                                                                                                                react-hooks/exhaustive-deps
+
+C:\Users\damin\OneDrive\Documents\Ezam\Ezam\frontend\src\pages\ClassroomsPage.jsx
+  36:43  warning  React Hook useEffect has a missing dependency: 'refreshList'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+C:\Users\damin\OneDrive\Documents\Ezam\Ezam\frontend\src\pages\StudentResult.jsx
+  31:6  warning  React Hook useEffect has a missing dependency: 'session'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+
+✖ 7 problems (0 errors, 7 warnings)
+

@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import socketio
 
 from app.core.config import get_auth_settings
+from app.core.cors import get_cors_origins
 from app.core.socket_manager import sio, socket_manager
 from app.api.auth import router as auth_router
 from app.api.exam import router as exam_router
@@ -51,7 +52,7 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 
 fastapi_app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3000"],
+    allow_origins=get_cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

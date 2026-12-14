@@ -45,6 +45,13 @@ yarn-error.log*
 docs/
 [Dd][Oo][Cc][Ss]/
 *.[mM][dD]
+!README.md
+!CODING_CONVENTION.md
+!TEST_PLAN.md
+!DEPLOYMENT.md
+!docs/
+!docs/reports/
+!docs/reports/*.txt
 code_doc/
 .rules.md
 overview.md

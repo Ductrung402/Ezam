@@ -86,7 +86,7 @@ export default function CommunityPage() {
         <div className="mt-8 rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center">
           <Globe size={36} className="mx-auto text-slate-300" aria-hidden="true" />
           <p className="mt-4 font-medium text-slate-700">Chưa có học liệu công khai nào khớp bộ lọc</p>
-          <p className="mt-2 text-sm text-slate-500">Bạn có thể bật "Chia sẻ công khai" trong trang chi tiết đề thi để đóng góp cho cộng đồng.</p>
+          <p className="mt-2 text-sm text-slate-500">Bạn có thể bật &ldquo;Chia sẻ công khai&rdquo; trong trang chi tiết đề thi để đóng góp cho cộng đồng.</p>
         </div>
       ) : (
         <div className="mt-6 grid gap-4 md:grid-cols-2 xl:grid-cols-3">

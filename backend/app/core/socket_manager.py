@@ -8,7 +8,7 @@ from pydantic import ValidationError
 import socketio
 
 from app.schemas.socket import (
-    RoomViolationsSchema, SocketAuthSchema, SocketErrorSchema, SocketJoinAckSchema, SocketJoinSchema,
+    SocketAuthSchema, SocketErrorSchema, SocketJoinAckSchema, SocketJoinSchema,
     SocketMembershipSchema, SocketStudentsSchema,
     SocketStudentStatesSchema, StudentRecoveryErrorSchema, ViolationReportSchema,
 )

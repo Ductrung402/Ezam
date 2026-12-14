@@ -100,7 +100,7 @@ class HocSinh(Base):
     id_hs = Column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
     ho_va_ten = Column(String, nullable=False)
     ma_code_phong_thi = Column(String, ForeignKey("phong_thi.ma_code_phong_thi"), nullable=False)
-    
+
     # Relationships
     phong_thi = relationship("PhongThi", back_populates="hoc_sinh_list")
     ket_qua_thi = relationship("KetQuaThi", back_populates="hoc_sinh", uselist=False) # Quan hệ 1-1
