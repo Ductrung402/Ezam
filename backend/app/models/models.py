@@ -208,3 +208,10 @@ class CauHinhPhongThi(Base):
     che_do = Column(String, nullable=False, default="LIVE")  # 'LIVE' | 'TU_LUYEN'
     han_nop = Column(String, nullable=True)
     id_lop = Column(String, ForeignKey("lop_hoc.id_lop", ondelete="SET NULL"), nullable=True)
+
+
+class ExamRuntimeData(Base):
+    __tablename__ = "exam_runtime_data"
+
+    runtime_key = Column(String(128), primary_key=True)
+    payload_json = Column(Text, nullable=False)

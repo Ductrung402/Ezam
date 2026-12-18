@@ -34,7 +34,8 @@ for (const width of [1440, 390]) {
     await tab(page, 'slide').click()
     await capture('preview-slide')
     await panel(page, 'slide').getByRole('link', { name: 'Mở học liệu đã lưu', exact: true }).click()
-    await expect(page.getByLabel('Khối lớp', { exact: true })).toHaveValue('12')
+    await expect(page).toHaveURL(/\/materials\/slides\/slide-one$/)
+    await expect(page.locator('select#khoi:visible')).toHaveValue('12')
 
     for (const [key, slug, label, contentLabel] of [
       ['slide', 'slides', 'bộ slide', 'Ý 1 — Slide 1'],
@@ -46,7 +47,7 @@ for (const width of [1440, 390]) {
         await page.getByRole('link', { name: `Mở ${label} Bài học về nước`, exact: true }).click()
       }
       await expect(page).toHaveURL(new RegExp(`/materials/${slug}/${key}-one$`))
-      await page.getByLabel('Khối lớp', { exact: true }).selectOption('6')
+      await page.locator('select#khoi:visible').selectOption('6')
       await page.getByLabel(contentLabel, { exact: true }).fill(key === 'lesson' ? markdown + '\nNội dung nghiệm thu' : 'Nội dung nghiệm thu')
       await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click()
       await expect(page.getByRole('status').filter({ hasText: 'Đã lưu thay đổi' })).toBeVisible()
@@ -67,7 +68,7 @@ for (const width of [1440, 390]) {
 
     await openLibrary('Kho đề thi')
     await page.getByRole('link', { name: 'Sửa đề Bài học về nước', exact: true }).click()
-    await page.getByLabel('Khối lớp', { exact: true }).selectOption('12')
+    await page.locator('select#khoi:visible').selectOption('12')
     await page.getByRole('button', { name: 'Lưu thay đổi', exact: true }).click()
     await expect(page.getByRole('status').filter({ hasText: 'Đã lưu thay đổi' })).toBeVisible()
     await page.getByRole('link', { name: 'Kho đề thi', exact: true }).last().click()
