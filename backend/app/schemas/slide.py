@@ -32,10 +32,12 @@ class SlideItemSchema(SlideSchema):
 
 class SlideDeckSchema(SlideSchema):
     title: NonEmptyText
-    slides: Annotated[list[SlideItemSchema], Field(min_length=1, max_length=30)]
+    slides: Annotated[list[SlideItemSchema], Field(min_length=1)]
 
     @model_validator(mode="after")
     def consecutive_slide_numbers(self):
+        if len(self.slides) > 30:
+            raise ValueError("Slide count cannot exceed 30.")
         if [slide.slide_number for slide in self.slides] != list(range(1, len(self.slides) + 1)):
             raise ValueError("Slide numbers must be consecutive, starting at 1.")
         return self

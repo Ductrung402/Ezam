@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { BookOpen, ChevronDown, DoorOpen, History, KeyRound, Library, LogOut, Menu, Plus, UserRound, X } from 'lucide-react'
+import { BookOpen, ChevronDown, DoorOpen, Globe, History, KeyRound, Library, LogOut, Menu, Plus, UserRound, UsersRound, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext.jsx'
 import ConfirmDialog from '../components/ConfirmDialog.jsx'
@@ -42,6 +42,8 @@ export default function TeacherLayout() {
   const navItems = [
     { to: '/exams', label: 'Kho đề thi', icon: Library },
     { to: '/materials', label: 'Kho học liệu', icon: BookOpen },
+    { to: '/classrooms', label: 'Lớp học', icon: UsersRound },
+    { to: '/community', label: 'Kho cộng đồng', icon: Globe },
     { to: '/rooms/create', label: 'Tạo phòng thi', icon: DoorOpen },
     { to: '/rooms/history', label: 'Lịch sử phòng thi', icon: History },
   ]

@@ -4,9 +4,13 @@ from fastapi import HTTPException
 from sqlalchemy import and_, case, func, select
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.models.models import DeThi, HocSinh, KetQuaThi, PhongThi, TrangThaiBaiLam, TrangThaiPhongThi
+from app.models.models import CauHoi, DeThi, HocSinh, KetQuaThi, PhongThi, TrangThaiBaiLam, TrangThaiPhongThi
 from app.schemas.room import StudentScoreSchema
-from app.schemas.statistics import RoomHistoryItemSchema, RoomStatisticsResponseSchema, ScoreDistributionSchema
+from app.schemas.statistics import (
+    QuestionAnalysisItemSchema, RoomHistoryItemSchema, RoomStatisticsResponseSchema,
+    ScoreDistributionSchema,
+)
+from app.services import exam_flow_service
 
 SCORE_RANGES = [("0-2", 0, 2), ("2-4", 2, 4), ("4-6", 4, 6), ("6-8", 6, 8), ("8-10", 8, 10)]
 PERFORMANCE_LEVELS = [("yeu", 0, 5), ("trungBinh", 5, 6.5), ("kha", 6.5, 8), ("gioi", 8, 10)]
@@ -67,6 +71,13 @@ def get_room_statistics(db, id_gv, id_phong_thi):
             HocSinh.ma_code_phong_thi == room.ma_code_phong_thi,
         ).order_by(case((completed, 0), else_=1), score.desc().nulls_last(), HocSinh.ho_va_ten, HocSinh.id_hs)).all()
         buckets = {name: aggregate._mapping[f"bucket_{index}"] for index, (name, _, _) in enumerate(ranges)}
+        run = exam_flow_service.runtime_store.read_run(room.ma_code_phong_thi)
+        question_analysis = []
+        if run is not None and run.id_phong_thi == room.id_phong_thi:
+            question_rows = db.execute(select(
+                CauHoi.id_cau_hoi, CauHoi.noi_dung, CauHoi.dap_an_dung,
+            ).where(CauHoi.id_de_thi == room.id_de_thi).order_by(CauHoi.id_cau_hoi)).all()
+            question_analysis = _build_question_analysis(run, rows, question_rows)
         return RoomStatisticsResponseSchema(
             tong_thi_sinh=aggregate.total, so_bai_hoan_thanh=aggregate.submitted,
             so_hoc_sinh_mat_ket_noi=aggregate.disconnected, diem_trung_binh=aggregate.average,
@@ -74,8 +85,45 @@ def get_room_statistics(db, id_gv, id_phong_thi):
             distribution=ScoreDistributionSchema(
                 score_ranges={name: buckets[name] for name, _, _ in SCORE_RANGES},
                 performance_levels={name: buckets[name] for name, _, _ in PERFORMANCE_LEVELS},
-            ), students=[StudentScoreSchema.model_validate(row._mapping) for row in rows],
+            ),
+            students=[StudentScoreSchema.model_validate(row._mapping) for row in rows],
+            question_analysis=question_analysis,
         )
     except SQLAlchemyError as exc:
         db.rollback()
         raise HTTPException(503, "Không thể tải thống kê phòng thi. Vui lòng thử lại.") from exc
+
+
+def _build_question_analysis(run, student_rows, question_rows):
+    if not question_rows:
+        return []
+    store = exam_flow_service.runtime_store
+    submissions = []
+    for student in student_rows:
+        if student.trang_thai == TrangThaiBaiLam.HOAN_THANH:
+            stored = store.read_submission(run.run_id, student.id_hs)
+            if stored is not None:
+                submissions.append(stored.answers)
+    items = []
+    for q in question_rows:
+        dist = {"A": 0, "B": 0, "C": 0, "D": 0}
+        answered = 0
+        correct = 0
+        for answers in submissions:
+            choice = answers.get(q.id_cau_hoi)
+            if choice in dist:
+                dist[choice] += 1
+                answered += 1
+                if choice == q.dap_an_dung:
+                    correct += 1
+        rate = round((correct / answered) * 100, 1) if answered else 0.0
+        items.append(QuestionAnalysisItemSchema(
+            id_cau_hoi=q.id_cau_hoi,
+            noi_dung=q.noi_dung,
+            dap_an_dung=q.dap_an_dung,
+            so_luot_tra_loi=answered,
+            so_luot_dung=correct,
+            ty_le_dung=rate,
+            phan_bo_dap_an=dist,
+        ))
+    return items

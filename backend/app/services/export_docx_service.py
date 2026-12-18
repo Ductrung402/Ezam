@@ -63,3 +63,61 @@ def generate_lesson_plan_docx(title: str, markdown_content: str, grade: str | No
         return output
     except Exception as exc:
         raise HTTPException(503, "Không thể xuất giáo án DOCX. Vui lòng kiểm tra nội dung và thử lại.") from exc
+
+
+def generate_exam_docx(exam, include_answers: bool = True) -> BytesIO:
+    try:
+        document = Document()
+        section = document.sections[0]
+        section.page_width, section.page_height = Cm(21), Cm(29.7)
+        section.top_margin = section.bottom_margin = section.right_margin = Cm(2)
+        section.left_margin = Cm(2.5)
+        for name in ["Normal", "Title", "Heading 1", "Heading 2"]:
+            style = document.styles[name]
+            style.font.name, style.font.size = "Arial", Pt(12)
+            style.paragraph_format.line_spacing = 1.2
+
+        document.add_heading(exam.ten_de_thi, 0)
+        meta = []
+        if exam.khoi:
+            meta.append(f"Khối lớp: {exam.khoi}")
+        meta.append(f"Số lượng câu hỏi: {len(exam.cau_hoi_list)}")
+        document.add_paragraph(" | ".join(meta))
+        document.add_paragraph("Họ và tên thí sinh: ....................................................   Lớp: ................")
+        document.add_paragraph("")
+
+        for index, question in enumerate(exam.cau_hoi_list, start=1):
+            q_para = document.add_paragraph()
+            q_label = q_para.add_run(f"Câu {index}. ")
+            q_label.bold = True
+            q_para.add_run(question.noi_dung)
+            for letter, text in [
+                ("A", question.dap_an_a),
+                ("B", question.dap_an_b),
+                ("C", question.dap_an_c),
+                ("D", question.dap_an_d),
+            ]:
+                opt = document.add_paragraph()
+                opt.paragraph_format.left_indent = Cm(0.8)
+                lbl = opt.add_run(f"{letter}. ")
+                lbl.bold = True
+                opt.add_run(text)
+
+        if include_answers and exam.cau_hoi_list:
+            document.add_page_break()
+            document.add_heading("BẢNG ĐÁP ÁN (DÀNH CHO GIÁO VIÊN)", level=1)
+            table = document.add_table(rows=1, cols=2)
+            table.style = "Table Grid"
+            table.rows[0].cells[0].text = "Câu"
+            table.rows[0].cells[1].text = "Đáp án đúng"
+            for index, question in enumerate(exam.cau_hoi_list, start=1):
+                row = table.add_row().cells
+                row[0].text = f"Câu {index}"
+                row[1].text = question.dap_an_dung
+
+        output = BytesIO()
+        document.save(output)
+        output.seek(0)
+        return output
+    except Exception as exc:
+        raise HTTPException(503, "Không thể xuất đề thi DOCX. Vui lòng thử lại.") from exc

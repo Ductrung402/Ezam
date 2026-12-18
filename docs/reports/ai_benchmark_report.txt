@@ -1,0 +1,5 @@
+﻿=== EZAM AI QUIZ GENERATION BENCHMARK ===
+[1/3] PASS | Hoa hoc 8 - Nuoc va Oxi | 3/3 cau | 1.55s
+[2/3] PASS | Vat ly 9 - Dinh luat Om | 3/3 cau | 4.91s
+[3/3] PASS | Tin hoc 10 - Mang may tinh | 3/3 cau | 1.47s
+Summary: 3/3 passed (100.0%), avg latency: 2.65s

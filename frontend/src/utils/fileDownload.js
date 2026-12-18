@@ -2,6 +2,8 @@ export function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
+  // Intentionally strip ASCII control characters from download filenames.
+  // eslint-disable-next-line no-control-regex
   link.download = filename.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
   document.body.append(link)
   try { link.click() } finally {

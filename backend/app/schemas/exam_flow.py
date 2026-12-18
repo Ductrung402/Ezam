@@ -31,6 +31,9 @@ class ExamStartedSchema(ExamRoomEventSchema):
     ten_lop: str
     thoi_gian_lam_bai: Annotated[int, Field(ge=1, le=2147483647)]
     trang_thai_phong: Literal["DANG_THI"] = "DANG_THI"
+    tron_cau_hoi: bool = False
+    dao_dap_an: bool = False
+    canh_bao_chuyen_tab: bool = False
     starts_at: Millis
     ends_at: Millis
     server_time: Millis

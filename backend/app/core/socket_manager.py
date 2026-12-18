@@ -7,10 +7,11 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 import socketio
 
+from app.core.cors import get_cors_origins
 from app.schemas.socket import (
     SocketAuthSchema, SocketErrorSchema, SocketJoinAckSchema, SocketJoinSchema,
     SocketMembershipSchema, SocketStudentsSchema,
-    SocketStudentStatesSchema, StudentRecoveryErrorSchema,
+    SocketStudentStatesSchema, StudentRecoveryErrorSchema, ViolationReportSchema,
 )
 from app.services import socket_service
 from app.services import exam_flow_service
@@ -21,7 +22,7 @@ from app.schemas.exam_flow import ExamRoomEventSchema, ExamSubmitSchema, ExamSyn
 from app.schemas.exam_recovery import ReconnectExamSchema
 
 logger = logging.getLogger("uvicorn.error.socket")
-sio = socketio.AsyncServer(async_mode="asgi", cors_allowed_origins="*")
+sio = socketio.AsyncServer(async_mode="asgi", cors_allowed_origins=get_cors_origins())
 
 
 class ExamSocketManager:
@@ -40,6 +41,7 @@ class ExamSocketManager:
         server.on("sync_exam", self.sync_exam)
         server.on("submit_exam", self.submit_exam)
         server.on("reconnect_exam", self.reconnect_exam)
+        server.on("report_violation", self.report_violation)
         server.on("close_exam_room", self.close_exam_room)
 
     @staticmethod
@@ -95,7 +97,8 @@ class ExamSocketManager:
             )
             async with self.flow_locks.setdefault(membership.ma_code_phong_thi, asyncio.Lock()):
                 states = await asyncio.to_thread(exam_recovery_service.read_student_states, membership) if membership.user_type == "teacher" else None
-                return await self._join_membership(sid, membership, states)
+                violations = await asyncio.to_thread(exam_flow_service.runtime_store.read_room_violations, membership.id_phong_thi, membership.ma_code_phong_thi) if membership.user_type == "teacher" else None
+                return await self._join_membership(sid, membership, states, violations)
         except HTTPException as exc:
             return self.error(exc.status_code, str(exc.detail))
         except KeyError:
@@ -104,7 +107,7 @@ class ExamSocketManager:
             logger.error("socket_join_failed sid=%s", sid)
             return self.error(503, "Unable to join the room. Please retry.")
 
-    async def _join_membership(self, sid, membership, states):
+    async def _join_membership(self, sid, membership, states, violations=None):
         async with self.lock:
             if sid not in self.connected or not self.server.manager.is_connected(sid, "/"):
                 return self.error(409, "Socket is no longer connected.")
@@ -130,6 +133,8 @@ class ExamSocketManager:
             if states is not None:
                 packet = SocketStudentStatesSchema(ma_code_phong_thi=membership.ma_code_phong_thi, hoc_sinh_list=states)
                 await self.server.emit("student_states_updated", packet.model_dump(by_alias=True), to=sid)
+            if violations is not None and violations.vi_pham_list:
+                await self.server.emit("room_violations_updated", violations.model_dump(by_alias=True), to=sid)
             await self._broadcast_students(membership.ma_code_phong_thi)
         logger.info("socket_joined sid=%s room=%s role=%s", sid, membership.ma_code_phong_thi, membership.user_type)
         return SocketJoinAckSchema.model_validate(
@@ -153,7 +158,14 @@ class ExamSocketManager:
                 run = await asyncio.to_thread(exam_flow_service.start_exam, packet.ma_code_phong_thi, auth.get("token"))
                 run = run.model_copy(update={"server_time": exam_flow_service.now_ms()})
                 async with self.lock:
-                    await self.server.emit("exam_started", run.model_dump(by_alias=True), room=packet.ma_code_phong_thi)
+                    if not run.tron_cau_hoi and not run.dao_dap_an:
+                        await self.server.emit("exam_started", run.model_dump(by_alias=True), room=packet.ma_code_phong_thi)
+                    else:
+                        await self.server.emit("exam_started", run.model_dump(by_alias=True), room=self.teacher_room(packet.ma_code_phong_thi))
+                        for student_id, entry in self.students.get(packet.ma_code_phong_thi, {}).items():
+                            student_run = exam_flow_service.personalize_exam(run, student_id).model_dump(by_alias=True)
+                            for student_sid in entry["sids"]:
+                                await self.server.emit("exam_started", student_run, to=student_sid)
             logger.info("exam_started room=%s run=%s state=DANG_THI", packet.ma_code_phong_thi, run.run_id)
             return ExamSyncSchema(server_time=exam_flow_service.now_ms(), exam=run).model_dump(by_alias=True)
         except ValidationError:
@@ -174,9 +186,12 @@ class ExamSocketManager:
                 result = await asyncio.to_thread(exam_flow_service.sync_exam, member, auth.get("token"))
                 if member.user_type == "teacher":
                     states = await asyncio.to_thread(exam_recovery_service.read_student_states, member)
+                    violations = await asyncio.to_thread(exam_flow_service.runtime_store.read_room_violations, member.id_phong_thi, member.ma_code_phong_thi)
                     async with self.lock:
                         packet = SocketStudentStatesSchema(ma_code_phong_thi=member.ma_code_phong_thi, hoc_sinh_list=states)
                         await self.server.emit("student_states_updated", packet.model_dump(by_alias=True), to=sid)
+                        if violations.vi_pham_list:
+                            await self.server.emit("room_violations_updated", violations.model_dump(by_alias=True), to=sid)
                 else:
                     state = await asyncio.to_thread(exam_recovery_service.read_student_state, member)
                     result = result.model_copy(update={"student_state": state})
@@ -202,6 +217,29 @@ class ExamSocketManager:
             return self.error(exc.status_code, str(exc.detail))
         except Exception:
             return self.error(503, "Unable to receive the submission. Please retry.")
+
+    async def report_violation(self, sid, data):
+        try:
+            packet = ViolationReportSchema.model_validate(data)
+            async with self.flow_locks.setdefault(packet.ma_code_phong_thi, asyncio.Lock()):
+                member = self._event_membership(sid, packet.ma_code_phong_thi, "student")
+                auth = await self.server.get_session(sid)
+                state = await asyncio.to_thread(
+                    exam_flow_service.record_student_violation, member, auth.get("token"), packet,
+                )
+                async with self.lock:
+                    await self.server.emit(
+                        "student_violation_updated",
+                        state.model_dump(by_alias=True),
+                        room=self.teacher_room(packet.ma_code_phong_thi),
+                    )
+                return {"status": "ok", **state.model_dump(by_alias=True)}
+        except ValidationError:
+            return self.error(422, "Invalid violation report payload.")
+        except HTTPException as exc:
+            return self.error(exc.status_code, str(exc.detail))
+        except Exception:
+            return self.error(503, "Unable to record violation.")
 
     async def disconnect(self, sid, reason=None):
         disconnected_at = exam_flow_service.now_ms()

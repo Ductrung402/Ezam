@@ -1,8 +1,10 @@
 """Teacher-only exam routes; all business logic lives in exam_service."""
 
 from typing import List
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
@@ -13,7 +15,7 @@ from app.schemas.exam import (
     DeThiCreateManualSchema, DeThiDetailResponseSchema, DeThiGenerateAISchema,
     DeThiListResponseSchema, ExamDeleteResponseSchema,
 )
-from app.services import exam_service
+from app.services import exam_service, export_docx_service
 
 router = APIRouter(prefix="/exams", tags=["Teacher exams"])
 
@@ -45,6 +47,23 @@ def create_manual(
 @router.get("", response_model=List[DeThiListResponseSchema])
 def list_owned(teacher: GiaoVien = Depends(get_current_teacher), db: Session = Depends(get_db)):
     return exam_service.list_exams(db, teacher.id_gv)
+
+
+@router.get("/{id_de_thi}/export/docx")
+def export_docx(
+    id_de_thi: str,
+    include_answers: bool = Query(default=True),
+    teacher: GiaoVien = Depends(get_current_teacher),
+    db: Session = Depends(get_db),
+):
+    exam = exam_service.get_exam(db, teacher.id_gv, id_de_thi)
+    content = export_docx_service.generate_exam_docx(exam, include_answers=include_answers)
+    filename = f"{exam.ten_de_thi}.docx"
+    return StreamingResponse(
+        content,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        headers={"Content-Disposition": f"attachment; filename*=utf-8''{quote(filename, safe='')}"},
+    )
 
 
 @router.get("/{id_de_thi}", response_model=DeThiDetailResponseSchema)

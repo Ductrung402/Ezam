@@ -11,7 +11,7 @@ def create_database():
         print("Danh sach cac bang: giao_vien, de_thi, cau_hoi, phong_thi, hoc_sinh, ket_qua_thi, giao_an, slide_bai_giang.")
     except Exception as exc:
         print(f"[ERROR] Loi khi khoi tao Database: {exc}", file=sys.stderr)
-        print("[TIP] Hay dam bao rang PostgreSQL dang chay va database 'WebApp' da duoc tao tren PostgreSQL.", file=sys.stderr)
+        print("[TIP] Hay kiem tra PostgreSQL co the ket noi va DATABASE_URL duoc cau hinh dung.", file=sys.stderr)
         sys.exit(1)
 
 if __name__ == "__main__":

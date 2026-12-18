@@ -16,6 +16,14 @@ async function examRequest(event, payload) {
 
 export const startExam = (code) => examRequest('start_exam', { maCodePhongThi: code })
 export const submitExam = (code, runId, answers, reason) => examRequest('submit_exam', { maCodePhongThi: code, runId, answers, reason })
+export async function reportViolation(code, runId, loaiViPham) {
+  if (!socket.connected) return null
+  try {
+    return await socket.timeout(5000).emitWithAck('report_violation', { maCodePhongThi: code, runId, loaiViPham })
+  } catch {
+    return null
+  }
+}
 export async function closeExamRoom(code) {
   const ack = await examRequest('close_exam_room', { maCodePhongThi: code })
   if (ack.maCodePhongThi !== code || ack.trangThaiPhong !== 'DA_DONG') throw new Error('Chưa nhận được xác nhận đóng phòng hợp lệ.')
@@ -59,7 +67,7 @@ export function subscribeRoomStudents(listener) {
   return () => socket.off('room_students_updated', listener)
 }
 
-export function connectExamRoom(membership, { onStatus = () => {}, onStudents = () => {}, onSnapshot = () => {}, onClosed = () => {} } = {}) {
+export function connectExamRoom(membership, { onStatus = () => {}, onStudents = () => {}, onSnapshot = () => {}, onClosed = () => {}, onViolations = () => {} } = {}) {
   releaseCurrent?.()
   let disposed = false
   let attempt = 0
@@ -131,6 +139,14 @@ export function connectExamRoom(membership, { onStatus = () => {}, onStudents = 
     if (!result) return
     onStudents({ maCodePhongThi: membership.maCodePhongThi, hocSinhList: [{ ...result, hoVaTen: packet.hoVaTen, maCodePhongThi: membership.maCodePhongThi }] })
   }
+  const onRoomViolations = (packet) => {
+    if (disposed || membership.userType !== 'teacher' || packet?.maCodePhongThi !== membership.maCodePhongThi || !Array.isArray(packet.viPhamList)) return
+    onViolations(packet.viPhamList)
+  }
+  const onStudentViolation = (packet) => {
+    if (disposed || membership.userType !== 'teacher' || packet?.maCodePhongThi !== membership.maCodePhongThi || typeof packet.idHs !== 'string') return
+    onViolations([packet])
+  }
   const onRoomClosed = (packet) => {
     if (disposed || packet?.maCodePhongThi !== membership.maCodePhongThi || packet.trangThaiPhong !== 'DA_DONG' || typeof packet.idPhongThi !== 'string') return
     closed = true
@@ -140,6 +156,8 @@ export function connectExamRoom(membership, { onStatus = () => {}, onStudents = 
     onClosed(packet)
   }
   socket.on('student_submitted', onSubmitted)
+  socket.on('room_violations_updated', onRoomViolations)
+  socket.on('student_violation_updated', onStudentViolation)
   socket.on('room_closed', onRoomClosed)
   socket.on('student_disconnected', onStudentState)
   socket.on('student_reconnected', onStudentState)
@@ -168,6 +186,8 @@ export function connectExamRoom(membership, { onStatus = () => {}, onStudents = 
     socket.off('student_states_updated', onStudentStates)
     socket.off('student_connection_error', onRecoveryError)
     socket.off('student_submitted', onSubmitted)
+    socket.off('room_violations_updated', onRoomViolations)
+    socket.off('student_violation_updated', onStudentViolation)
     socket.off('room_closed', onRoomClosed)
     socket.off('connect', onConnect)
     socket.off('disconnect', onDisconnect)

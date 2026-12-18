@@ -55,3 +55,11 @@ export async function deleteExam(examId) {
   const { data } = await apiClient.delete(`/api/exams/${encodeURIComponent(examId)}`)
   return data
 }
+
+export async function exportExamDocx(examId, includeAnswers = true) {
+  const { data } = await apiClient.get(`/api/exams/${encodeURIComponent(examId)}/export/docx`, {
+    params: { include_answers: includeAnswers },
+    responseType: 'blob',
+  })
+  return data
+}

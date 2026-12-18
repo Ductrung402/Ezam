@@ -1,0 +1,55 @@
+﻿Name                                     Stmts   Miss  Cover   Missing
+----------------------------------------------------------------------
+app\api\auth.py                             24      0   100%
+app\api\classroom.py                       140     20    86%   97-115, 151, 166, 188, 191, 205-211, 216, 236, 240-243, 245
+app\api\community.py                       128     38    70%   86, 88, 109, 111, 130-134, 157-165, 179, 182, 189-190, 234-262
+app\api\exam.py                             39      0   100%
+app\api\health.py                            6      0   100%
+app\api\lesson_plan.py                      27      0   100%
+app\api\material.py                         23      0   100%
+app\api\practice.py                        106      7    93%   66, 69, 71, 80-81, 87, 121
+app\api\room.py                             40      0   100%
+app\api\slide.py                            27      0   100%
+app\api\student_auth.py                     94     12    87%   81-82, 84, 87, 96, 116-121, 129
+app\api\submission.py                       13      0   100%
+app\core\config.py                          23      4    83%   24, 27-28, 30
+app\core\database.py                        14      4    71%   24-28
+app\core\exam_dependencies.py               10      0   100%
+app\core\exam_runtime.py                    93      2    98%   32, 57
+app\core\room_dependencies.py                8      0   100%
+app\core\security.py                        54      1    98%   29
+app\core\socket_manager.py                 272     32    88%   57-58, 103-107, 115, 120, 122, 136, 174-175, 199-204, 217-218, 236-241, 282, 293-294, 310-311
+app\models\models.py                       143      0   100%
+app\schemas\auth.py                         54      0   100%
+app\schemas\exam.py                         48      0   100%
+app\schemas\exam_flow.py                    57      2    96%   45, 47
+app\schemas\exam_recovery.py                 9      0   100%
+app\schemas\health.py                        5      0   100%
+app\schemas\lesson_plan.py                  21      0   100%
+app\schemas\material.py                     12      0   100%
+app\schemas\quiz.py                         11      0   100%
+app\schemas\room.py                         55      0   100%
+app\schemas\slide.py                        46      1    98%   40
+app\schemas\socket.py                       57      1    98%   24
+app\schemas\statistics.py                   33      0   100%
+app\schemas\submission.py                   41      2    95%   44, 46
+app\services\auth_service.py                74      4    95%   34, 46-48
+app\services\exam_flow_service.py          143     37    74%   66, 84, 90, 94, 127-128, 132-134, 162-163, 167-189, 195, 198, 201, 203, 212-215
+app\services\exam_recovery_service.py       96     13    86%   45, 51, 60, 76-78, 87, 96, 133-134, 142, 145-146
+app\services\exam_service.py               101      7    93%   30-31, 127-129, 136-137
+app\services\export_docx_service.py        104      4    96%   36-37, 122-123
+app\services\export_pptx_service.py         47      0   100%
+app\services\export_xlsx_service.py         70      2    97%   115-116
+app\services\gemini_service.py             142     10    93%   143-144, 185, 188-193, 202
+app\services\grading_service.py            136     11    92%   54, 57, 75, 93, 126-128, 172-173, 201, 204
+app\services\lesson_plan_service.py         61      5    92%   67-69, 76-77
+app\services\material_service.py            55      0   100%
+app\services\room_lifecycle_service.py      28      1    96%   17
+app\services\room_service.py               117     12    90%   45, 59-63, 132-133, 150, 169-170, 178, 193-194
+app\services\slide_service.py               68      5    93%   75-77, 84-85
+app\services\socket_service.py              31      0   100%
+app\services\statistics_service.py          71      1    99%   99
+----------------------------------------------------------------------
+TOTAL                                     3077    238    92%
+
+5 empty files skipped.

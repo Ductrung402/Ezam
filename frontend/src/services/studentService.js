@@ -2,9 +2,11 @@ import apiClient from './apiClient.js'
 import { normalizeRoomCode } from '../utils/studentValidation.js'
 
 export async function joinStudentRoom(values, signal) {
-  const { data } = await apiClient.post('/api/rooms/join', {
+  const payload = {
     hoVaTen: values.hoVaTen.trim(),
     maCodePhongThi: normalizeRoomCode(values.maCodePhongThi),
-  }, { signal, skipAuth: true })
+  }
+  if (values.idTkHs) payload.idTkHs = values.idTkHs
+  const { data } = await apiClient.post('/api/rooms/join', payload, { signal, skipAuth: true })
   return data
 }
