@@ -74,9 +74,9 @@ export default function StudentDashboardPage() {
               <h2 className="flex items-center gap-2 text-base font-semibold text-slate-800"><Trophy size={18} className="text-brand-700" />Biểu đồ tiến bộ gần đây</h2>
               <div className="mt-4 flex h-40 items-end gap-3">
                 {completedItems.map((item) => (
-                  <div key={item.idKq} className="flex flex-1 flex-col items-center gap-1.5">
+                  <div key={item.idKq} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
                     <span className="text-xs font-semibold tabular-nums text-brand-700">{formatScore(item.diemSo)}</span>
-                    <div className="w-full max-w-[44px] rounded-t-lg bg-brand-600 transition-all" style={{ height: `${Math.max(8, (item.diemSo / 10) * 100)}%` }} />
+                    <div className="w-full max-w-[44px] rounded-t-lg border border-brand-700/30 bg-brand-600 transition-all" style={{ height: `${Math.max(10, Math.round((item.diemSo / 10) * 108))}px` }} />
                     <span className="max-w-[70px] truncate text-[11px] text-slate-500" title={item.tenDeThi}>{item.tenDeThi}</span>
                   </div>
                 ))}
