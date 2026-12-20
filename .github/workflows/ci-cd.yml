@@ -65,35 +65,127 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  docker-verify:
-    name: Docker Image Build
+  build-and-push:
+    name: Build & Push Docker Images
     runs-on: ubuntu-latest
     needs: [backend-ci, frontend-ci, security-scan]
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
-      - run: docker build --tag ezam-backend:${{ github.sha }} ./backend
 
-  deploy-cd:
-    name: Deploy to Render (Backend & Frontend)
+      - name: Set lowercase image owner and build URL
+        run: |
+          echo "OWNER=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+          URL="${{ vars.PUBLIC_URL || secrets.PUBLIC_URL }}"
+          echo "BUILD_PUBLIC_URL=${URL:-http://localhost}" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/Main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/Main' }}
+          tags: |
+            ghcr.io/${{ env.OWNER }}/ezam-backend:latest
+            ghcr.io/${{ env.OWNER }}/ezam-backend:${{ github.sha }}
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Build and push frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/Main' }}
+          build-args: |
+            VITE_API_BASE_URL=${{ env.BUILD_PUBLIC_URL }}
+            VITE_SOCKET_URL=${{ env.BUILD_PUBLIC_URL }}
+          tags: |
+            ghcr.io/${{ env.OWNER }}/ezam-frontend:latest
+            ghcr.io/${{ env.OWNER }}/ezam-frontend:${{ github.sha }}
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+  deploy-ec2:
+    name: Deploy Stack to AWS EC2
     runs-on: ubuntu-latest
-    needs: [backend-ci, frontend-ci, security-scan, docker-verify]
+    needs: [backend-ci, frontend-ci, security-scan, build-and-push]
     if: github.event_name == 'push' && github.ref == 'refs/heads/Main'
     steps:
-      - name: Trigger Render Backend deployment
+      - uses: actions/checkout@v4
+
+      - name: Deploy stack to AWS EC2
         env:
-          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          IMAGE_TAG: ${{ github.sha }}
         run: |
-          if [ -n "$RENDER_DEPLOY_HOOK_URL" ]; then
-            curl --fail --silent --show-error --request POST "$RENDER_DEPLOY_HOOK_URL" >/dev/null
-          else
-            echo "::notice::Set RENDER_DEPLOY_HOOK_URL to enable Render backend deployment."
+          if [ -z "$EC2_HOST" ] || [ -z "$EC2_SSH_KEY" ]; then
+            echo "::notice::Set EC2_HOST and EC2_SSH_KEY secrets to enable AWS EC2 deployment."
+            exit 0
           fi
-      - name: Trigger Render Frontend deployment
-        env:
-          RENDER_FRONTEND_DEPLOY_HOOK_URL: ${{ secrets.RENDER_FRONTEND_DEPLOY_HOOK_URL }}
-        run: |
-          if [ -n "$RENDER_FRONTEND_DEPLOY_HOOK_URL" ]; then
-            curl --fail --silent --show-error --request POST "$RENDER_FRONTEND_DEPLOY_HOOK_URL" >/dev/null
-          else
-            echo "::notice::Set RENDER_FRONTEND_DEPLOY_HOOK_URL to enable Render frontend deployment."
+
+          EC2_USER="${EC2_USER:-ubuntu}"
+          OWNER="${GITHUB_REPOSITORY_OWNER,,}"
+          BACKEND_IMG="ghcr.io/${OWNER}/ezam-backend:${IMAGE_TAG}"
+          FRONTEND_IMG="ghcr.io/${OWNER}/ezam-frontend:${IMAGE_TAG}"
+
+          KEY_FILE="$(mktemp)"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          printf '%s\n' "$EC2_SSH_KEY" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+
+          SSH_OPTS="-i $KEY_FILE -o StrictHostKeyChecking=accept-new"
+
+          ssh $SSH_OPTS "${EC2_USER}@${EC2_HOST}" "mkdir -p ~/ezam/deploy/caddy"
+          scp $SSH_OPTS docker-compose.yml "${EC2_USER}@${EC2_HOST}:~/ezam/docker-compose.yml"
+          scp $SSH_OPTS deploy/caddy/Caddyfile "${EC2_USER}@${EC2_HOST}:~/ezam/deploy/caddy/Caddyfile"
+
+          printf '%s\n' "$GHCR_TOKEN" | ssh $SSH_OPTS "${EC2_USER}@${EC2_HOST}" \
+            "docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin"
+
+          ssh $SSH_OPTS "${EC2_USER}@${EC2_HOST}" bash -s -- "$BACKEND_IMG" "$FRONTEND_IMG" <<'EOF'
+          set -euo pipefail
+          BACKEND_IMG="$1"
+          FRONTEND_IMG="$2"
+          cd ~/ezam
+
+          if [ ! -f .env ]; then
+            echo "::error::Missing ~/ezam/.env on EC2. Copy deploy/ec2.env.example to ~/ezam/.env first."
+            exit 1
           fi
+
+          export BACKEND_IMAGE="$BACKEND_IMG"
+          export FRONTEND_IMAGE="$FRONTEND_IMG"
+
+          docker compose pull backend frontend
+          docker tag "$BACKEND_IMG" ezam-backend:latest
+          docker tag "$FRONTEND_IMG" ezam-frontend:latest
+          docker compose up -d --remove-orphans
+          docker image prune -f
+
+          for i in $(seq 1 15); do
+            if docker compose exec -T backend python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)" >/dev/null 2>&1; then
+              echo "Backend health check passed."
+              exit 0
+            fi
+            sleep 2
+          done
+
+          echo "Backend health check did not pass in time."
+          docker compose logs --tail=50 backend
+          exit 1
+          EOF
