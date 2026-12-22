@@ -5,7 +5,8 @@ Ezam là ứng dụng web hỗ trợ giáo viên biên soạn đề thi trắc n
 ## 1. Kiến trúc công nghệ
 - **Frontend:** React 18, Vite 6, Tailwind CSS, React Router v6, Axios, Socket.IO Client, `qrcode.react`.
 - **Backend:** FastAPI, Uvicorn, Python-SocketIO (ASGI), SQLAlchemy 2.0, Pydantic v2, PostgreSQL (`psycopg2-binary`), Google GenAI (`google-genai`), `python-docx`, `python-pptx`, `openpyxl`.
-- **Chất lượng & CI/CD:** `ruff` (Python), `ESLint` (React/JS), `coverage.py` (92% line coverage), `Playwright` (E2E), `Gitleaks` (secret scan), GitHub Actions + Docker (Render + Vercel).
+- **Chất lượng & CI/CD:** `ruff` (Python), `ESLint` (React/JS), `coverage.py` (92% line coverage), `Playwright` (E2E), `Gitleaks` (secret scan), GitHub Actions + Docker Compose + GHCR + Caddy Auto-HTTPS & DuckDNS trên **AWS EC2**.
+- **Bản triển khai thực tế (Live Production):** https://ezam-hcmute.duckdns.org *(Swagger API: https://ezam-hcmute.duckdns.org/docs | Health Check: https://ezam-hcmute.duckdns.org/api/health)*
 
 ## 2. Chức năng chính
 1. **Tạo học liệu & Đề thi AI:** Nhập text hoặc tải `.pdf`/`.docx`/`.txt` → Gemini AI sinh đề trắc nghiệm 4 phương án, giáo án Markdown (xuất `.docx`), slide bài giảng (xuất `.pptx`) với cơ chế fallback model tự động.
@@ -65,4 +66,5 @@ npm test
 ## 5. Tài liệu liên quan
 - [CODING_CONVENTION.md](CODING_CONVENTION.md) — Quy ước mã nguồn và quy trình Git/PR.
 - [TEST_PLAN.md](TEST_PLAN.md) — Kế hoạch kiểm thử, độ phủ mã, benchmark AI và danh sách defect.
+- [DEPLOYMENT.md](DEPLOYMENT.md) — Hướng dẫn triển khai thực tế trên AWS EC2 + Docker Compose + Caddy HTTPS + DuckDNS.
 - `docs/reports/` — Báo cáo gốc từ `ruff`, `ESLint`, `coverage`, `secret_scan` và `ai_benchmark`.
